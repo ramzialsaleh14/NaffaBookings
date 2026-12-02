@@ -254,8 +254,21 @@ book — until the code from the email is entered (or the link is opened).
 `create_booking` refuses unverified accounts at the database level; staff toggle
 the rule in *Staff → Settings*.
 
-Live sender: Brevo SMTP relay as `Naffa Tennis Academy <ramzialsaleh14@gmail.com>`
+Live sender: Brevo SMTP relay as `Naffa Tennis Academy <naffaacademy@outlook.com>`
 (freemail sender, see below), auth rate limit raised from 2 to 30 emails/hour.
+
+The from address is configured in **two** places, and changing it means updating
+both — neither is in the repository:
+
+| Where | Key | Used by |
+|---|---|---|
+| Supabase → Authentication → Emails → SMTP | `smtp_admin_email` | confirmation / recovery emails |
+| Netlify → environment variables | `MAIL_FROM` (+ `MAIL_FROM_NAME`) | the cancellation email function |
+
+`SMTP_USER` stays the Brevo relay login (`…@smtp-brevo.com`); only the *sender*
+address changes. After editing `MAIL_FROM`, redeploy — Netlify only applies new
+environment values to a fresh deploy. Supabase picks its value up immediately.
+Mail already delivered keeps the old sender; only new messages show the new one.
 Swap the sender — no code change — with the same script once a domain exists.
 
 Operations note: if a customer's email bounces or lands in spam, they are stuck
