@@ -4,6 +4,13 @@ Court booking website and staff portal for **Naffa Tennis Academy**, Amman.
 Static site (no build step) on **Netlify**, data in **Supabase** (Postgres +
 Auth + Row Level Security). English and Arabic, with a full RTL layout.
 
+**Live:** <https://naffatennisacademy.netlify.app> · **Staff:** <https://naffatennisacademy.netlify.app/staff>
+
+> Already deployed and wired to project `ssyfekvrjmvqmkhlepsu`: the schema is
+> applied, e-mail confirmation is off, and one staff account exists
+> (`reception01`). Change that password in *Authentication → Users* and set your
+> real phone / CliQ alias in [`js/config.js`](js/config.js).
+
 Built from [`Naffa_Tennis_Booking_Concept_Demo.pdf`](../../Downloads/Naffa_Tennis_Booking_Concept_Demo.pdf.md)
 and modelled on the structure of the `invoicespayments` project: plain HTML/CSS/JS,
 `supabase-js` loaded from a CDN, and a `sql/` folder you run once in the dashboard.
@@ -66,13 +73,19 @@ The project is `ssyfekvrjmvqmkhleps` → `https://ssyfekvrjmvqmkhleps.supabase.c
 ## Deploy
 
 The repository root *is* the site (`netlify.toml` sets `publish = "."`).
+It is already linked to the Netlify site `naffatennisacademy`:
 
 ```powershell
-npx netlify deploy --prod --dir .
+npx netlify deploy --prod --dir . --no-build
 ```
 
-or drag the folder onto Netlify. `/#/staff` links work because `netlify.toml`
-rewrites `/staff` and `/staff/*` to `staff.html`.
+New Netlify sites on this team inherit **Netlify SSO / password protection**,
+which serves a *Login Redirect* instead of the site. Turn it off under
+*Project configuration → Access & security → Visitor access*, or
+`PATCH /api/v1/sites/<id>` with `{"sso_login": false}`.
+
+`/#/staff` links work because `netlify.toml` rewrites `/staff` and `/staff/*`
+to `staff.html`.
 
 ---
 
