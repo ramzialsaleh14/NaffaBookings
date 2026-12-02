@@ -1,0 +1,50 @@
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f7f3;margin:0;padding:24px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <tr>
+    <td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid #e1e8e1;border-radius:14px;overflow:hidden;">
+        <tr>
+          <td style="background:#0a2f23;padding:22px 28px;">
+            <div style="color:#ffffff;font-size:19px;font-weight:700;letter-spacing:-0.2px;">Naffa Tennis Academy</div>
+            <div style="color:#d8f24b;font-size:12px;font-weight:600;letter-spacing:0.6px;text-transform:uppercase;margin-top:4px;">Al-Hussein Sports City &middot; Amman</div>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:28px 28px 8px;">
+            <div style="color:#0f231b;font-size:20px;font-weight:700;">Confirm your account</div>
+            <div style="color:#61746a;font-size:14px;margin-top:6px;direction:rtl;text-align:right;">تأكيد حسابك في أكاديمية نافا للتنس</div>
+            <p style="color:#2b3d34;font-size:15px;line-height:1.55;margin:16px 0 0;">
+              One quick step and your court booking account is ready. Enter this code on the
+              sign-up screen:
+            </p>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:20px 28px 4px;">
+            <div style="display:inline-block;background:#f1f8f3;border:1px solid #cfdacf;border-radius:10px;padding:14px 26px;color:#0a2f23;font-size:30px;font-weight:700;letter-spacing:6px;font-family:Consolas,monospace;">{{ .Token }}</div>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:18px 28px 0;">
+            <p style="color:#61746a;font-size:13px;line-height:1.55;margin:0;">
+              Prefer one tap? Use the button below instead &mdash; it opens the site and signs you in.
+            </p>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:14px 28px 28px;">
+            <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#14805c;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:13px 26px;border-radius:9px;">Confirm my email</a>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:0 28px 24px;">
+            <div style="border-top:1px solid #e1e8e1;padding-top:16px;color:#85958c;font-size:12px;line-height:1.6;">
+              This code is for <strong style="color:#61746a;">{{ .Email }}</strong> and expires in one hour.
+              If you did not sign up, ignore this email and nothing happens.<br>
+              Naffa Tennis Academy &middot; +962 78 814 9916 &middot; naffatennisacademy.netlify.app
+            </div>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>

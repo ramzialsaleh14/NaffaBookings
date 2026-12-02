@@ -192,19 +192,41 @@ enforced in the database, not just the screen.
 straight after registering. The whole flow is already wired; flipping the toggle
 in *Staff → Settings* makes `create_booking` refuse unverified accounts.
 
-**What the email contains.** Supabase's free plan does **not** allow editing
-email templates while using its built-in sender, and the default sender is
-heavily rate-limited. The default email contains a **confirmation link**, which
-works: clicking it returns to the site, signs the customer in and flips
-`verified`. The screen also accepts a **code** (6–8 digits) that appears once a
-custom SMTP sender is connected (the template then includes `{{ .Token }}`).
+**Why the default sender cannot be used.** With Supabase's built-in mailer the
+project is limited to **2 messages per hour**, and — more importantly — Auth
+refuses to deliver to any address that is not a member of the Supabase team
+(*"Email address not authorized"*). A real customer therefore never receives the
+email, and the template cannot be edited either (`entitlement_required`). Custom
+SMTP fixes all three: delivery to anyone, a usable rate limit, and full control
+of the email.
 
-**Free SMTP.** Create a Brevo account (free, 300 emails/day) → *SMTP & API →
-SMTP*, verify a sender address, then set the host `smtp-relay.brevo.com`, port
-`587`, the login and the SMTP key in *Supabase → Authentication → Emails → SMTP
-Settings*. Resend (100 emails/day) works too but needs a verified domain to
-email arbitrary customers. Once SMTP is saved, the template becomes editable and
-the code flow is complete.
+**Setting it up.** Create a free Brevo account (300 emails/day) → *SMTP & API →
+SMTP*, verify the sender, then either use the dashboard (*Authentication →
+Emails → SMTP Settings*) or run:
+
+```
+python tools/apply-email-settings.py \
+  --host smtp-relay.brevo.com --user <brevo login> --password <smtp key> \
+  --from-email bookings@yourdomain.com --from-name "Naffa Tennis Academy"
+```
+
+That one call sets the SMTP host/port/credentials, the From name and address,
+the subject, and installs [`emails/confirmation.html`](emails/confirmation.html)
+as the confirmation template — a branded email showing the academy name, the
+address and a `{{ .Token }}` code, with no Supabase branding anywhere. Add
+`--confirm email` once mail is actually arriving to require confirmation before
+booking; leave it out while the sender is still being tested. The script takes
+the access token from `SUPABASE_ACCESS_TOKEN` and supports `--dry-run`.
+
+Without an owned domain, Brevo can verify a single sender address (e.g. a Gmail
+address), which works but shows "via brevo.com" in some clients and lands in
+spam more often. A domain (≈$12/year, DNS on Netlify) gives proper SPF/DKIM/DMARC
+and a sender like `bookings@naffatennisacademy.com`.
+
+The default email contains a **confirmation link**, which works: clicking it
+returns to the site, signs the customer in and flips `verified`. The screen also
+accepts a **code** (6–8 digits) once the branded template with `{{ .Token }}` is
+installed.
 
 **Redirects.** The project's *Site URL* is the Netlify domain and the redirect
 allow-list contains `https://naffatennisacademy.netlify.app/**` and
@@ -238,7 +260,9 @@ sql/schema.sql      tables, RLS, RPCs, exclusion constraint (run once)
 sql/staff-account.sql  how to issue an employee account
 sql/demo-data.sql   optional sample bookings
 netlify.toml        publish root, /staff rewrites, headers
+emails/             branded confirmation email (Supabase Auth template)
 tools/serve.py      local server with the same rewrites
+tools/apply-email-settings.py  SMTP + email template setup via the Supabase API
 tests/checks.js     node checks for dates, money and dictionary parity
 ```
 
