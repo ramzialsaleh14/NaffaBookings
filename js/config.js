@@ -15,11 +15,14 @@ window.NAFFA_CONFIG = {
      <username>@<staffDomain> (see sql/staff-account.sql). */
   staffDomain: 'staff.naffatennis.academy',
 
-  /* Shown on the confirmation screen and in the footer. */
+  /* Shown only until the database settings load; the staff Settings screen
+     is the source of truth after that. */
   academy: {
     name: 'Naffa Tennis Academy',
     phone: '+962 79 000 0000',
     cliqAlias: 'naffatennis',
-    address: 'Amman, Jordan'
+    address: 'Al-Hussein Sports City, Amman, Jordan',
+    latitude: 31.98104038178138,
+    longitude: 35.906361953987705
   }
 };

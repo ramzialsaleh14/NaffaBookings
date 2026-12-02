@@ -345,8 +345,7 @@ main { min-height: calc(100vh - var(--header-h) - 220px); padding-block: 28px 72
 /* ---------- Date strip ---------- */
 .datestrip-wrap { position: relative; margin-bottom: 22px; }
 .datestrip {
-  display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 10px;
-  scrollbar-width: thin; scroll-snap-type: x proximity;
+  display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 2px;
 }
 .day-btn {
   flex: none; scroll-snap-align: start;
@@ -459,6 +458,18 @@ main { min-height: calc(100vh - var(--header-h) - 220px); padding-block: 28px 72
 
 .form-grid { display: grid; gap: 14px; margin-top: 20px; }
 .form-grid.two { grid-template-columns: 1fr 1fr; }
+.form-grid.three { grid-template-columns: repeat(3, 1fr); }
+
+.court-price-row {
+  display: grid;
+  grid-template-columns: 1.1fr 1.1fr .7fr .7fr;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.court-price-row:first-of-type { border-top: 0; }
+
+.sum-sub { font-size: 12px; color: rgba(255, 255, 255, .62); margin-top: 3px; }
 
 .field { display: grid; gap: 6px; }
 .field > label { font-size: 13px; font-weight: 600; color: var(--ink-2); }
@@ -758,6 +769,8 @@ main { min-height: calc(100vh - var(--header-h) - 220px); padding-block: 28px 72
   .panel { padding: 18px; border-radius: var(--radius); }
   .card { padding: 20px; }
   .form-grid.two { grid-template-columns: 1fr; }
+  .form-grid.three { grid-template-columns: 1fr; }
+  .court-price-row { grid-template-columns: 1fr 1fr; }
   .summary-bar { flex-wrap: wrap; bottom: 10px; padding: 12px 14px; gap: 10px; }
   .summary-bar .sum-total { margin-inline-start: 0; text-align: start; }
   .summary-bar .btn { width: 100%; }

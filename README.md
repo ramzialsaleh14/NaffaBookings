@@ -94,8 +94,8 @@ to `staff.html`.
 | Step | Screen |
 | --- | --- |
 | 1 | Home: three courts with today's free-hour counts |
-| 2 | **Book a court** — 14-day date strip; each court expands to its free hours. Booked and already-started hours are not offered |
-| 3 | Tap a start hour, then an end hour; the sticky bar shows court, time, hours and the price |
+| 2 | **Book a court** — today and the next **2 days only** (also enforced by the database); each court expands to its free hours. Booked and already-started hours are not offered |
+| 3 | Tap a start hour, then an end hour; the sticky bar shows court, time, hours, the day/night rate split and the total |
 | 4 | **Continue** → login gate (four fields to register: name, email, phone, password) |
 | 5 | **Payment** — cash at the academy or CliQ transfer (no online card processing) |
 | 6 | **Confirmed** — reference (`NTA-1042`), court, date, time, total and UNPAID status |
@@ -116,6 +116,10 @@ to `staff.html`.
    the customer's account. Paid bookings are locked.
 4. **Add booking manually** — date + customer name + court + from/to hour, for
    walk-ins and phone calls. It appears on the board instantly, tagged *Manual*.
+   Staff are not limited to the customer booking window.
+5. **Settings** — the academy name, contact phone, CliQ name, address, opening
+   hours, the hour the court lights come on, and the day / night price of every
+   court. Everything here appears on the customer site immediately.
 
 Live updates: the staff board subscribes to Postgres changes and refreshes when
 a customer books or cancels.
@@ -125,8 +129,8 @@ a customer books or cancels.
 ## How the data works
 
 ```
-courts              3 rows: name, name_ar, price_per_hour
-academy_settings    opening hours (08:00–22:00) and currency (JOD)
+courts              3 rows: name, name_ar, day price and night price per hour
+academy_settings    name, phone, CliQ, address, hours, lights-on hour, currency
 profiles            one per auth user: full_name, phone, role ('customer' | 'staff')
 bookings            court + date + [start_hour, end_hour) + customer + payment
 notifications       messages for customers (cancellations)
@@ -158,6 +162,16 @@ and messages; staff see everything. `is_staff()` reads `profiles.role`, and
 **Time.** Hours are integers (8…21) and dates are `date`, interpreted as Jordan
 wall-clock time (`Asia/Amman`), so a booking never shifts with daylight saving or
 a device in another time zone.
+
+**Prices.** Every court has a **day price** and a **night price** per hour. The
+`night_from_hour` setting (when the court lights come on) splits them: with
+lights at 18:00, a 17:00–20:00 booking is one day hour plus two night hours.
+`court_total()` does this sum inside the database, so the stored total can never
+disagree with what the customer was shown.
+
+**Booking window.** `create_booking` refuses any date after today + 2
+(`booking_window_days()`), so the rule holds even if someone calls the API
+directly. Staff bookings are not limited.
 
 **Payment.** Cash and CliQ are settled at the academy, so every booking is
 created `unpaid`. Staff mark it paid at the desk. There is no card processor and

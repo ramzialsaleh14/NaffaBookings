@@ -67,8 +67,11 @@
     invalid_hours: 'errors.invalidHours',
     invalid_date: 'errors.invalidDate',
     slot_in_past: 'errors.slotPast',
+    too_far_ahead: 'errors.tooFarAhead',
     invalid_name: 'errors.invalidName',
     invalid_payment_method: 'errors.invalidPayment',
+    invalid_price: 'errors.invalidPrice',
+    duplicate_court_name: 'errors.duplicateCourtName',
     court_not_found: 'errors.courtNotFound',
     invalid_status: 'errors.generic'
   };
@@ -313,6 +316,34 @@
     });
   }
 
+  function staffUpdateSettings(payload) {
+    return ensureClient().then(function (sb) {
+      return sb.rpc('staff_update_settings', {
+        p_academy_name: payload.academyName,
+        p_phone: payload.phone,
+        p_cliq_alias: payload.cliqAlias,
+        p_address: payload.address,
+        p_open_hour: payload.openHour,
+        p_close_hour: payload.closeHour,
+        p_night_from_hour: payload.nightFromHour,
+        p_latitude: payload.latitude == null ? null : payload.latitude,
+        p_longitude: payload.longitude == null ? null : payload.longitude
+      });
+    }).then(function (res) {
+      if (res.error) throw res.error;
+      return res.data;
+    });
+  }
+
+  function staffUpdateCourts(courts) {
+    return ensureClient().then(function (sb) {
+      return sb.rpc('staff_update_courts', { p_courts: courts });
+    }).then(function (res) {
+      if (res.error) throw res.error;
+      return res.data;
+    });
+  }
+
   /* ---------- Realtime ---------- */
 
   /* Calls onChange whenever a booking row changes. Returns a function that
@@ -374,6 +405,8 @@
     staffCreateBooking: staffCreateBooking,
     staffSetPayment: staffSetPayment,
     staffDeleteBooking: staffDeleteBooking,
+    staffUpdateSettings: staffUpdateSettings,
+    staffUpdateCourts: staffUpdateCourts,
     subscribeBookings: subscribeBookings,
     subscribeNotifications: subscribeNotifications
   };

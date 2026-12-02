@@ -27,31 +27,49 @@ set search_path = public, extensions;
 -- ---------------------------------------------------------------------------
 
 create table if not exists public.academy_settings (
-  id         int primary key default 1 check (id = 1),
-  currency   text not null default 'JOD',
-  open_hour  int  not null default 8  check (open_hour between 0 and 23),
-  close_hour int  not null default 22 check (close_hour between 1 and 24),
-  updated_at timestamptz not null default now(),
+  id              int primary key default 1 check (id = 1),
+  academy_name    text not null default 'Naffa Tennis Academy',
+  currency        text not null default 'JOD',
+  phone           text not null default '+962 79 000 0000',
+  cliq_alias      text not null default 'naffatennis',
+  address         text not null default 'Al-Hussein Sports City, Amman, Jordan',
+  latitude        double precision not null default 31.98104038178138,
+  longitude       double precision not null default 35.906361953987705,
+  open_hour       int  not null default 8  check (open_hour between 0 and 23),
+  close_hour      int  not null default 22 check (close_hour between 1 and 24),
+  night_from_hour int  not null default 18 check (night_from_hour between 0 and 24),
+  updated_at      timestamptz not null default now(),
   constraint academy_settings_hours check (close_hour > open_hour)
 );
+
+-- For projects created before these columns existed.
+alter table public.academy_settings add column if not exists academy_name    text not null default 'Naffa Tennis Academy';
+alter table public.academy_settings add column if not exists phone           text not null default '+962 79 000 0000';
+alter table public.academy_settings add column if not exists cliq_alias      text not null default 'naffatennis';
+alter table public.academy_settings add column if not exists address         text not null default 'Al-Hussein Sports City, Amman, Jordan';
+alter table public.academy_settings add column if not exists latitude        double precision not null default 31.98104038178138;
+alter table public.academy_settings add column if not exists longitude       double precision not null default 35.906361953987705;
+alter table public.academy_settings add column if not exists night_from_hour int not null default 18;
 
 insert into public.academy_settings (id) values (1) on conflict (id) do nothing;
 
 create table if not exists public.courts (
-  id             uuid primary key default gen_random_uuid(),
-  name           text not null unique,
-  name_ar        text,
-  sort_order     int  not null default 0,
-  price_per_hour numeric(10,2) not null default 15 check (price_per_hour >= 0),
-  is_active      boolean not null default true
+  id                   uuid primary key default gen_random_uuid(),
+  name                 text not null unique,
+  name_ar              text,
+  sort_order           int  not null default 0,
+  price_per_hour       numeric(10,2) not null default 15 check (price_per_hour >= 0),
+  night_price_per_hour numeric(10,2) not null default 20 check (night_price_per_hour >= 0),
+  is_active            boolean not null default true
 );
 
 alter table public.courts add column if not exists name_ar text;
+alter table public.courts add column if not exists night_price_per_hour numeric(10,2) not null default 20;
 
-insert into public.courts (name, name_ar, sort_order, price_per_hour) values
-  ('Court 1', 'الملعب 1', 1, 15),
-  ('Court 2', 'الملعب 2', 2, 15),
-  ('Court 3', 'الملعب 3', 3, 15)
+insert into public.courts (name, name_ar, sort_order, price_per_hour, night_price_per_hour) values
+  ('Court 1', 'الملعب 1', 1, 15, 20),
+  ('Court 2', 'الملعب 2', 2, 15, 20),
+  ('Court 3', 'الملعب 3', 3, 15, 20)
 on conflict (name) do update
   set name_ar = coalesce(public.courts.name_ar, excluded.name_ar);
 
@@ -284,9 +302,16 @@ begin
     'date', p_date,
     'settings', (
       select jsonb_build_object(
+        'academy_name', academy_name,
         'currency', currency,
+        'phone', phone,
+        'cliq_alias', cliq_alias,
+        'address', address,
+        'latitude', latitude,
+        'longitude', longitude,
         'open_hour', open_hour,
-        'close_hour', close_hour
+        'close_hour', close_hour,
+        'night_from_hour', night_from_hour
       )
       from public.academy_settings where id = 1
     ),
@@ -297,6 +322,7 @@ begin
           'name', c.name,
           'name_ar', c.name_ar,
           'price_per_hour', c.price_per_hour,
+          'night_price_per_hour', c.night_price_per_hour,
           'sort_order', c.sort_order
         ) order by c.sort_order, c.name
       )
@@ -317,6 +343,38 @@ begin
   return result;
 end
 $$;
+
+-- ---------------------------------------------------------------------------
+-- Price of a slot: hours before the court lights come on use the day price,
+-- hours from `night_from_hour` onward use the night price.
+-- ---------------------------------------------------------------------------
+
+create or replace function public.court_total(p_court uuid, p_start int, p_end int)
+returns numeric
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(sum(
+           case when h < s.night_from_hour
+                then c.price_per_hour
+                else c.night_price_per_hour
+           end
+         ), 0)::numeric(10,2)
+  from public.courts c
+  cross join public.academy_settings s
+  cross join generate_series(p_start, p_end - 1) as h
+  where c.id = p_court
+    and s.id = 1;
+$$;
+
+-- How far ahead customers may book (staff can enter any date).
+create or replace function public.booking_window_days()
+returns int
+language sql
+immutable
+as $$ select 2 $$;
 
 -- ---------------------------------------------------------------------------
 -- RPC: create a booking as a signed-in customer
@@ -365,6 +423,10 @@ begin
     raise exception 'invalid_date' using errcode = '22023';
   end if;
 
+  if p_date > (now() at time zone 'Asia/Amman')::date + public.booking_window_days() then
+    raise exception 'too_far_ahead' using errcode = '22023';
+  end if;
+
   -- A slot today that has already started cannot be booked.
   if p_date = (now() at time zone 'Asia/Amman')::date
      and p_start <= extract(hour from (now() at time zone 'Asia/Amman'))::int then
@@ -379,7 +441,7 @@ begin
     raise exception 'invalid_name' using errcode = '22023';
   end if;
 
-  v_total := v_court.price_per_hour * (p_end - p_start);
+  v_total := public.court_total(p_court_id, p_start, p_end);
 
   /* The phone from the form wins; otherwise fall back to the account's. */
   select coalesce(nullif(btrim(p_phone), ''), nullif(p.phone, ''), '')
@@ -429,9 +491,16 @@ begin
     'date', p_date,
     'settings', (
       select jsonb_build_object(
+        'academy_name', academy_name,
         'currency', currency,
+        'phone', phone,
+        'cliq_alias', cliq_alias,
+        'address', address,
+        'latitude', latitude,
+        'longitude', longitude,
         'open_hour', open_hour,
-        'close_hour', close_hour
+        'close_hour', close_hour,
+        'night_from_hour', night_from_hour
       )
       from public.academy_settings where id = 1
     ),
@@ -442,6 +511,7 @@ begin
           'name', c.name,
           'name_ar', c.name_ar,
           'price_per_hour', c.price_per_hour,
+          'night_price_per_hour', c.night_price_per_hour,
           'sort_order', c.sort_order
         ) order by c.sort_order, c.name
       )
@@ -524,7 +594,7 @@ begin
   values (
     p_court, p_date, p_start, p_end,
     null, btrim(p_name), coalesce(btrim(p_phone), ''),
-    'cash', 'paid', 'manual', v_court.price_per_hour * (p_end - p_start), auth.uid(), now()
+    'cash', 'paid', 'manual', public.court_total(p_court, p_start, p_end), auth.uid(), now()
   )
   returning * into v_row;
 
@@ -621,6 +691,129 @@ end
 $$;
 
 -- ---------------------------------------------------------------------------
+-- RPC: staff edit the academy details, hours and price of night hours
+-- ---------------------------------------------------------------------------
+
+create or replace function public.staff_update_settings(
+  p_academy_name    text,
+  p_phone           text,
+  p_cliq_alias      text,
+  p_address         text,
+  p_open_hour       int,
+  p_close_hour      int,
+  p_night_from_hour int,
+  p_latitude        double precision default null,
+  p_longitude       double precision default null
+)
+returns public.academy_settings
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare
+  v_row public.academy_settings;
+begin
+  if not public.is_staff() then
+    raise exception 'not_staff' using errcode = '42501';
+  end if;
+
+  if p_open_hour is null or p_close_hour is null
+     or p_open_hour < 0 or p_close_hour > 24 or p_close_hour <= p_open_hour then
+    raise exception 'invalid_hours' using errcode = '22023';
+  end if;
+
+  if p_night_from_hour is null
+     or p_night_from_hour < p_open_hour or p_night_from_hour > p_close_hour then
+    raise exception 'invalid_hours' using errcode = '22023';
+  end if;
+
+  if length(btrim(coalesce(p_academy_name, ''))) < 2 then
+    raise exception 'invalid_name' using errcode = '22023';
+  end if;
+
+  update public.academy_settings
+     set academy_name    = btrim(p_academy_name),
+         phone           = coalesce(btrim(p_phone), ''),
+         cliq_alias      = coalesce(btrim(p_cliq_alias), ''),
+         address         = coalesce(btrim(p_address), ''),
+         open_hour       = p_open_hour,
+         close_hour      = p_close_hour,
+         night_from_hour = p_night_from_hour,
+         latitude        = coalesce(p_latitude, latitude),
+         longitude       = coalesce(p_longitude, longitude),
+         updated_at      = now()
+   where id = 1
+  returning * into v_row;
+
+  return v_row;
+end
+$$;
+
+-- ---------------------------------------------------------------------------
+-- RPC: staff edit court names and the day / night price per hour
+-- ---------------------------------------------------------------------------
+
+create or replace function public.staff_update_courts(p_courts jsonb)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare
+  item    jsonb;
+  v_name  text;
+  v_day   numeric(10,2);
+  v_night numeric(10,2);
+begin
+  if not public.is_staff() then
+    raise exception 'not_staff' using errcode = '42501';
+  end if;
+
+  if p_courts is null or jsonb_typeof(p_courts) <> 'array' then
+    raise exception 'invalid_courts' using errcode = '22023';
+  end if;
+
+  for item in select * from jsonb_array_elements(p_courts) loop
+    v_name  := btrim(coalesce(item ->> 'name', ''));
+    v_day   := coalesce((item ->> 'price_per_hour')::numeric, 0);
+    v_night := coalesce((item ->> 'night_price_per_hour')::numeric, 0);
+
+    if length(v_name) < 2 then
+      raise exception 'invalid_name' using errcode = '22023';
+    end if;
+    if v_day < 0 or v_night < 0 then
+      raise exception 'invalid_price' using errcode = '22023';
+    end if;
+
+    update public.courts
+       set name                 = v_name,
+           name_ar              = nullif(btrim(coalesce(item ->> 'name_ar', '')), ''),
+           price_per_hour       = v_day,
+           night_price_per_hour = v_night
+     where id = (item ->> 'id')::uuid;
+  end loop;
+
+  return coalesce((
+    select jsonb_agg(
+      jsonb_build_object(
+        'id', c.id,
+        'name', c.name,
+        'name_ar', c.name_ar,
+        'price_per_hour', c.price_per_hour,
+        'night_price_per_hour', c.night_price_per_hour
+      ) order by c.sort_order, c.name
+    )
+    from public.courts c where c.is_active
+  ), '[]'::jsonb);
+exception
+  when unique_violation then
+    raise exception 'duplicate_court_name' using errcode = '22023';
+end
+$$;
+
+-- ---------------------------------------------------------------------------
 -- RPC: customer marks notifications read
 -- ---------------------------------------------------------------------------
 
@@ -673,6 +866,13 @@ grant execute on function public.staff_create_booking(date, text, uuid, int, int
 grant execute on function public.staff_set_payment(uuid, text)      to authenticated;
 grant execute on function public.staff_delete_booking(uuid)         to authenticated;
 grant execute on function public.mark_notifications_read()          to authenticated;
+
+grant execute on function public.staff_update_settings(text, text, text, text, int, int, int, double precision, double precision) to authenticated;
+grant execute on function public.staff_update_courts(jsonb)         to authenticated;
+
+-- Internal helpers: only the SECURITY DEFINER functions above call them.
+revoke execute on function public.court_total(uuid, int, int) from public;
+revoke execute on function public.booking_window_days() from public;
 
 revoke execute on function public.is_staff() from anon;
 grant  execute on function public.is_staff() to authenticated;

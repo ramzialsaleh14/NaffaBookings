@@ -18,10 +18,15 @@
     name: 'Naffa Tennis Academy',
     phone: '+962 79 000 0000',
     cliqAlias: 'naffatennis',
-    address: 'Amman, Jordan'
+    address: 'Al-Hussein Sports City, Amman, Jordan',
+    latitude: 31.98104038178138,
+    longitude: 35.906361953987705
   }, CFG.academy || {});
 
-  var DAYS_AHEAD = 14;
+  /* Customers may book today and the next two days (the database enforces the
+     same rule). */
+  var BOOKING_WINDOW_DAYS = 2;
+  var DAYS_AHEAD = BOOKING_WINDOW_DAYS + 1;
   var app = document.getElementById('app');
   var today = U.todayISO();
 
@@ -75,7 +80,40 @@
 
   function settingsFor(date) {
     var board = boardFor(date);
-    return (board && board.settings) || { open_hour: 8, close_hour: 22, currency: 'JOD' };
+    return (board && board.settings) || {
+      open_hour: 8,
+      close_hour: 22,
+      night_from_hour: 18,
+      currency: 'JOD'
+    };
+  }
+
+  function academyInfo() {
+    var s = settingsFor(state.date);
+    return {
+      name: s.academy_name || ACADEMY.name,
+      phone: s.phone || ACADEMY.phone,
+      cliqAlias: s.cliq_alias || ACADEMY.cliqAlias,
+      address: s.address || ACADEMY.address,
+      latitude: s.latitude == null ? ACADEMY.latitude : s.latitude,
+      longitude: s.longitude == null ? ACADEMY.longitude : s.longitude
+    };
+  }
+
+  function nightFrom(date) {
+    var s = settingsFor(date);
+    return s.night_from_hour == null ? 18 : Number(s.night_from_hour);
+  }
+
+  function hourPrice(court, date, hour) {
+    if (!court) return 0;
+    return Number(hour < nightFrom(date) ? court.price_per_hour : court.night_price_per_hour);
+  }
+
+  function totalFor(court, date, start, end) {
+    var total = 0;
+    for (var h = start; h < end; h += 1) total += hourPrice(court, date, h);
+    return total;
   }
 
   function bookedFor(date, courtId) {
@@ -255,13 +293,44 @@
   }
 
   function updateFooter() {
+    var info = academyInfo();
+    document.querySelectorAll('[data-brand-name]').forEach(function (node) {
+      node.textContent = info.name;
+    });
+    var hasAcademyWord = /academy|أكاديمية/i.test(info.name);
+    document.querySelectorAll('.brand-text small').forEach(function (node) {
+      node.hidden = hasAcademyWord;
+    });
+    var title = info.name + ' — ' + t('book.title');
+    if (document.title !== title) document.title = title;
+
     var phone = document.getElementById('footerPhone');
     if (phone) {
-      phone.textContent = ACADEMY.phone || '';
-      phone.setAttribute('href', 'tel:' + String(ACADEMY.phone || '').replace(/\s+/g, ''));
+      phone.textContent = info.phone || '';
+      phone.setAttribute('href', 'tel:' + String(info.phone || '').replace(/[^\d+]/g, ''));
     }
+
     var cliq = document.getElementById('footerCliq');
-    if (cliq) cliq.textContent = t('footer.cliq', { alias: ACADEMY.cliqAlias || '' });
+    if (cliq) cliq.textContent = info.cliqAlias ? t('footer.cliq', { alias: info.cliqAlias }) : '';
+
+    var address = document.getElementById('footerAddress');
+    if (address) address.textContent = info.address || '';
+
+    var map = document.getElementById('footerMap');
+    if (map) {
+      if (info.latitude != null && info.longitude != null) {
+        map.href = 'https://www.google.com/maps?q=' + info.latitude + ',' + info.longitude;
+      } else {
+        map.hidden = true;
+      }
+    }
+
+    var hours = document.getElementById('footerHours');
+    if (hours) {
+      var s = settingsFor(state.date);
+      hours.textContent = U.hourLabel(s.open_hour) + ' – ' + U.hourLabel(s.close_hour);
+    }
+
     var year = document.getElementById('year');
     if (year) year.textContent = String(new Date().getFullYear());
   }
@@ -403,7 +472,8 @@
         '<h1>' + esc(t('book.title')) + '</h1>' +
         '<p>' + esc(t('book.sub')) + '</p>' +
       '</div>' +
-      dateStrip();
+        dateStrip() +
+        '<p class="hour-hint" style="margin:-6px 0 18px">' + esc(t('book.window', { days: BOOKING_WINDOW_DAYS })) + '</p>';
 
     if (!board) return '<div class="book-page">' + head + skeletonPanel() + '</div>';
 
@@ -448,7 +518,11 @@
         '<span class="court-avatar" aria-hidden="true">' + esc(digits || '•') + '</span>' +
         '<span class="grow" style="text-align:start">' +
           '<span class="court-name">' + esc(U.courtName(court, lang())) + '</span>' +
-          '<span class="court-meta">' + esc(money(court.price_per_hour)) + ' ' + esc(t('common.perHour')) + '</span>' +
+          '<span class="court-meta">' + esc(money(court.price_per_hour)) + ' ' + esc(t('common.perHour')) +
+            ' ' + esc(t('price.until', { time: U.hourLabel(nightFrom(state.date)) })) +
+            ' · ' + esc(money(court.night_price_per_hour)) +
+            ' ' + esc(t('price.after', { time: U.hourLabel(nightFrom(state.date)) })) +
+          '</span>' +
         '</span>' +
         '<span class="court-free' + (free.length ? '' : ' is-full') + '">' +
           '<strong>' + free.length + '</strong>' +
@@ -464,26 +538,41 @@
     if (!state.sel) return null;
     var court = courtById(state.sel.courtId);
     if (!court) return null;
-    var hours = state.sel.end - state.sel.start;
+    var start = state.sel.start;
+    var end = state.sel.end;
+    var hours = end - start;
+    var night = nightFrom(state.date);
+    var dayHours = Math.max(0, Math.min(end, night) - start);
+    var nightHours = hours - dayHours;
     return {
       court: court,
       courtName: U.courtName(court, lang()),
       date: state.date,
-      start: state.sel.start,
-      end: state.sel.end,
+      start: start,
+      end: end,
       hours: hours,
-      total: Number(court.price_per_hour) * hours
+      dayHours: dayHours,
+      nightHours: nightHours,
+      total: totalFor(court, state.date, start, end)
     };
   }
 
   function summaryBar() {
     var detail = selectionDetails();
     if (!detail) return '';
+    var rateParts = [];
+    if (detail.dayHours > 0) {
+      rateParts.push(detail.dayHours + ' × ' + money(hourPrice(detail.court, detail.date, detail.start)));
+    }
+    if (detail.nightHours > 0) {
+      rateParts.push(detail.nightHours + ' × ' + money(hourPrice(detail.court, detail.date, detail.start + detail.dayHours)));
+    }
     return '<div class="summary-bar">' +
       '<div class="grow">' +
         '<div class="sum-label">' + esc(t('book.summaryLabel')) + '</div>' +
         '<div class="sum-main">' + esc(detail.courtName) + ' · <bdi>' + esc(U.rangeLabel(detail.start, detail.end)) +
           '</bdi> · ' + esc(I.hoursLabel(detail.hours)) + '</div>' +
+        (rateParts.length ? '<div class="sum-sub">' + esc(rateParts.join(' · ')) + '</div>' : '') +
       '</div>' +
       '<div class="sum-total">' +
         '<div class="sum-label">' + esc(t('common.total')) + '</div>' +
@@ -590,8 +679,9 @@
 
     var court = courtById(payment.courtId);
     var hours = payment.end - payment.start;
-    var total = court ? Number(court.price_per_hour) * hours : 0;
+    var total = court ? totalFor(court, payment.date, payment.start, payment.end) : 0;
     var email = state.session && state.session.user ? state.session.user.email : '';
+    var night = nightFrom(payment.date);
 
     return '<div class="page-head">' +
         '<button type="button" class="back-link" data-action="goto" data-href="#/book"><span class="arrow">←</span> ' + esc(t('common.back')) + '</button>' +
@@ -608,6 +698,11 @@
             row(t('common.date'), U.formatDateLong(payment.date, lang())) +
             row(t('common.court'), court ? U.courtName(court, lang()) : '—') +
             row(t('common.time'), U.rangeLabel(payment.start, payment.end)) +
+            (court
+              ? row(t('payment.rate'),
+                  money(court.price_per_hour) + ' ' + t('price.until', { time: U.hourLabel(night) }) +
+                  ' · ' + money(court.night_price_per_hour) + ' ' + t('price.after', { time: U.hourLabel(night) }))
+              : '') +
             row(t('common.total') + ' · ' + I.hoursLabel(hours), money(total)) +
           '</dl>' +
           '<div class="summary-total"><span>' + esc(t('common.total')) + '</span><strong>' + esc(money(total)) + '</strong></div>' +
@@ -617,7 +712,7 @@
           '<h2 style="font-size:18px">' + esc(t('payment.method')) + '</h2>' +
           '<div class="pay-options">' +
             payOption('cash', t('payment.cash'), t('payment.cashDesc'), payment.method === 'cash') +
-            payOption('cliq', t('payment.cliq'), t('payment.cliqDesc', { alias: ACADEMY.cliqAlias }), payment.method === 'cliq') +
+            payOption('cliq', t('payment.cliq'), t('payment.cliqDesc', { alias: academyInfo().cliqAlias }), payment.method === 'cliq') +
           '</div>' +
           '<button type="button" class="btn btn-primary btn-block btn-lg" style="margin-top:20px" data-action="confirm-booking"' +
             (state.busy ? ' disabled' : '') + '>' +
@@ -651,7 +746,7 @@
 
     var b = confirmation.booking;
     var note = b.payment_method === 'cliq'
-      ? t('confirmed.cliqNote', { alias: ACADEMY.cliqAlias })
+      ? t('confirmed.cliqNote', { alias: academyInfo().cliqAlias })
       : t('confirmed.cashNote');
 
     return '<div class="auth-wrap" style="max-width:560px">' +

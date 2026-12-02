@@ -26,6 +26,7 @@
     busy: false,
     notice: '',
     form: null,
+    settingsDraft: null,
     connectionError: ''
   };
 
@@ -65,6 +66,7 @@
     var hash = String(window.location.hash || '').replace(/^#\/?/, '');
     if (hash === 'bookings') return 'bookings';
     if (hash === 'new') return 'new';
+    if (hash === 'settings') return 'settings';
     return 'home';
   }
 
@@ -74,10 +76,16 @@
   }
 
   function route() {
-    state.route = currentRoute();
+    var next = currentRoute();
+    if (next !== state.route) {
+      state.formError = '';
+      if (next !== 'settings') state.settingsDraft = null;
+    }
+    state.route = next;
     if (isStaff()) {
       if (state.route === 'bookings' || state.route === 'home') loadBoard(state.date);
       if (state.route === 'new' && (!state.board || state.board.date !== state.date)) loadBoard(state.date);
+      if (state.route === 'settings' && !state.board) loadBoard(state.date);
     }
     render();
   }
@@ -445,6 +453,132 @@
       '</div>';
   }
 
+  /* ---------------------------------------------------------------- settings */
+
+  function viewSettings() {
+    if (!state.board) return viewLoading();
+
+    var s = state.board.settings || {};
+    var courts = state.board.courts || [];
+    var draft = state.settingsDraft;
+
+    var values = {
+      academyName: draft ? draft.academyName : (s.academy_name || ''),
+      phone: draft ? draft.phone : (s.phone || ''),
+      cliqAlias: draft ? draft.cliqAlias : (s.cliq_alias || ''),
+      address: draft ? draft.address : (s.address || ''),
+      openHour: draft ? draft.openHour : (s.open_hour == null ? 8 : s.open_hour),
+      closeHour: draft ? draft.closeHour : (s.close_hour == null ? 22 : s.close_hour),
+      nightFromHour: draft ? draft.nightFromHour : (s.night_from_hour == null ? 18 : s.night_from_hour)
+    };
+
+    var hourOptions = function (selected, min, max) {
+      var out = '';
+      for (var h = min; h <= max; h += 1) {
+        out += '<option value="' + h + '"' + (Number(selected) === h ? ' selected' : '') + '>' +
+          esc(h === 24 ? '24:00' : U.hourLabel(h)) + '</option>';
+      }
+      return out;
+    };
+
+    var rows = courts.map(function (court) {
+      var saved = draft && draft.courts
+        ? draft.courts.filter(function (c) { return c.id === court.id; })[0]
+        : null;
+      var value = saved || {
+        name: court.name,
+        name_ar: court.name_ar || '',
+        price_per_hour: court.price_per_hour,
+        night_price_per_hour: court.night_price_per_hour
+      };
+      return '<div class="court-price-row" data-court-row="' + esc(court.id) + '">' +
+        '<div class="field">' +
+          '<label>' + esc(t('staff.courtName')) + '</label>' +
+          '<input class="input" data-field="name" type="text" value="' + esc(value.name) + '" required />' +
+        '</div>' +
+        '<div class="field">' +
+          '<label>' + esc(t('staff.courtNameAr')) + '</label>' +
+          '<input class="input" data-field="nameAr" type="text" dir="rtl" value="' + esc(value.name_ar || '') + '" />' +
+        '</div>' +
+        '<div class="field">' +
+          '<label>' + esc(t('staff.dayPrice')) + '</label>' +
+          '<input class="input" data-field="day" type="number" min="0" step="0.5" value="' + esc(value.price_per_hour) + '" required />' +
+        '</div>' +
+        '<div class="field">' +
+          '<label>' + esc(t('staff.nightPrice')) + '</label>' +
+          '<input class="input" data-field="night" type="number" min="0" step="0.5" value="' + esc(value.night_price_per_hour) + '" required />' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    var error = state.formError
+      ? '<div class="form-error" style="margin-bottom:16px">' + esc(state.formError) + '</div>' : '';
+
+    return '<div class="page-head">' +
+        '<h1>' + esc(t('staff.settingsTitle')) + '</h1>' +
+        '<p>' + esc(t('staff.settingsSub')) + '</p>' +
+      '</div>' +
+      '<form data-form="settings" style="max-width:880px">' +
+        error +
+
+        '<div class="card">' +
+          '<h2 style="font-size:17px">' + esc(t('staff.details')) + '</h2>' +
+          '<div class="form-grid two">' +
+            '<div class="field">' +
+              '<label for="st_name">' + esc(t('staff.academyName')) + '</label>' +
+              '<input class="input" id="st_name" name="academyName" type="text" value="' + esc(values.academyName) + '" required />' +
+            '</div>' +
+            '<div class="field">' +
+              '<label for="st_phone">' + esc(t('staff.contactPhone')) + '</label>' +
+              '<input class="input" id="st_phone" name="phone" type="tel" value="' + esc(values.phone) + '" />' +
+            '</div>' +
+            '<div class="field">' +
+              '<label for="st_cliq">' + esc(t('staff.cliqAlias')) + '</label>' +
+              '<input class="input" id="st_cliq" name="cliqAlias" type="text" value="' + esc(values.cliqAlias) + '" />' +
+            '</div>' +
+            '<div class="field">' +
+              '<label for="st_address">' + esc(t('staff.address')) + '</label>' +
+              '<input class="input" id="st_address" name="address" type="text" value="' + esc(values.address) + '" />' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="card">' +
+          '<h2 style="font-size:17px">' + esc(t('staff.hoursTitle')) + '</h2>' +
+          '<div class="form-grid three">' +
+            '<div class="field">' +
+              '<label for="st_open">' + esc(t('staff.openHour')) + '</label>' +
+              '<select class="select" id="st_open" name="openHour">' + hourOptions(values.openHour, 0, 23) + '</select>' +
+            '</div>' +
+            '<div class="field">' +
+              '<label for="st_close">' + esc(t('staff.closeHour')) + '</label>' +
+              '<select class="select" id="st_close" name="closeHour">' + hourOptions(values.closeHour, 1, 24) + '</select>' +
+            '</div>' +
+            '<div class="field">' +
+              '<label for="st_night">' + esc(t('staff.nightFrom')) + '</label>' +
+              '<select class="select" id="st_night" name="nightFromHour">' + hourOptions(values.nightFromHour, 0, 24) + '</select>' +
+            '</div>' +
+          '</div>' +
+          '<p class="hour-hint" style="margin-top:10px">' +
+            esc(t('staff.pricingHint', {
+              time: U.hourLabel(values.nightFromHour)
+            })) +
+          '</p>' +
+        '</div>' +
+
+        '<div class="card">' +
+          '<h2 style="font-size:17px">' + esc(t('staff.pricesTitle')) + '</h2>' +
+          rows +
+        '</div>' +
+
+        '<div class="row" style="margin-top:16px">' +
+          '<button class="btn btn-primary btn-lg" type="submit"' + (state.busy ? ' disabled' : '') + '>' +
+            esc(state.busy ? t('common.saving') : t('staff.saveSettings')) +
+          '</button>' +
+        '</div>' +
+      '</form>';
+  }
+
   /* ---------------------------------------------------------------- render */
 
   function render() {
@@ -463,6 +597,8 @@
       html = viewBookings();
     } else if (state.route === 'new') {
       html = viewNew();
+    } else if (state.route === 'settings') {
+      html = viewSettings();
     } else {
       html = viewHome();
     }
@@ -478,6 +614,22 @@
     var nav = document.getElementById('staffNav');
 
     var signedIn = state.ready && state.session && isStaff();
+    var settings = (state.board && state.board.settings) || {};
+
+    if (settings.academy_name) {
+      document.querySelectorAll('[data-brand-name]').forEach(function (node) {
+        node.textContent = settings.academy_name;
+      });
+      var hasAcademyWord = /academy|أكاديمية/i.test(settings.academy_name);
+      document.querySelectorAll('.brand-text small').forEach(function (node) {
+        node.hidden = hasAcademyWord;
+      });
+      var title = settings.academy_name + ' — ' + t('nav.staff');
+      if (document.title !== title) document.title = title;
+    }
+
+    var address = document.getElementById('footerAddress');
+    if (address && settings.address) address.textContent = settings.address;
 
     if (who) who.hidden = !signedIn;
     if (signOut) signOut.hidden = !signedIn;
@@ -591,6 +743,69 @@
     });
   }
 
+  function saveSettings(form) {
+    var data = new FormData(form);
+    var payload = {
+      academyName: String(data.get('academyName') || '').trim(),
+      phone: String(data.get('phone') || '').trim(),
+      cliqAlias: String(data.get('cliqAlias') || '').trim(),
+      address: String(data.get('address') || '').trim(),
+      openHour: Number(data.get('openHour')),
+      closeHour: Number(data.get('closeHour')),
+      nightFromHour: Number(data.get('nightFromHour'))
+    };
+
+    var courts = [];
+    form.querySelectorAll('[data-court-row]').forEach(function (row) {
+      courts.push({
+        id: row.getAttribute('data-court-row'),
+        name: row.querySelector('[data-field="name"]').value.trim(),
+        name_ar: row.querySelector('[data-field="nameAr"]').value.trim(),
+        price_per_hour: Number(row.querySelector('[data-field="day"]').value),
+        night_price_per_hour: Number(row.querySelector('[data-field="night"]').value)
+      });
+    });
+
+    state.settingsDraft = Object.assign({}, payload, { courts: courts });
+    state.formError = '';
+
+    var badCourt = courts.some(function (court) {
+      return court.name.length < 2 || court.price_per_hour < 0 || court.night_price_per_hour < 0 ||
+        !isFinite(court.price_per_hour) || !isFinite(court.night_price_per_hour);
+    });
+
+    if (payload.academyName.length < 2) {
+      state.formError = t('errors.nameRequired');
+    } else if (!(payload.closeHour > payload.openHour)) {
+      state.formError = t('errors.invalidHours');
+    } else if (payload.nightFromHour < payload.openHour || payload.nightFromHour > payload.closeHour) {
+      state.formError = t('errors.invalidHours');
+    } else if (badCourt) {
+      state.formError = t('errors.invalidPrice');
+    }
+
+    if (state.formError) { render(); return; }
+
+    state.busy = true;
+    render();
+
+    B.staffUpdateSettings(payload).then(function () {
+      return B.staffUpdateCourts(courts);
+    }).then(function () {
+      state.busy = false;
+      state.settingsDraft = null;
+      state.form = null;
+      state.board = null;
+      toast(t('staff.settingsSaved'), 'ok');
+      loadBoard(state.date, true);
+    }).catch(function (err) {
+      state.busy = false;
+      state.formError = B.friendlyError(err);
+      toast(state.formError, 'error');
+      render();
+    });
+  }
+
   function signOut() {
     B.signOut().then(function () {
       state.session = null;
@@ -665,6 +880,7 @@
       var kind = form.getAttribute('data-form');
       if (kind === 'signin') signIn(form);
       else if (kind === 'new-booking') saveBooking(form);
+      else if (kind === 'settings') saveSettings(form);
     });
 
     var menuBtn = document.getElementById('menuBtn');
