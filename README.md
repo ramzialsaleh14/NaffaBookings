@@ -181,27 +181,27 @@ in the system.
 
 ---
 
-## Phone verification (OTP)
-## Email verification (OTP)
+## Account verification
 
 Registering sends a confirmation email (Supabase Auth) and the customer confirms
 the address before the account can book. The verified flag is mirrored from
 `auth.users.email_confirmed_at` to `profiles.verified` by a trigger, so it is
 enforced in the database, not just the screen.
 
-**Current state: ON.** `require_verification` is `true`, so `create_booking`
-refuses unverified accounts. Staff toggle it in *Staff ? Settings*.
+**Current state: OFF.** `require_verification` is `false`, so customers can book
+straight after registering. The whole flow is already wired; flipping the toggle
+in *Staff → Settings* makes `create_booking` refuse unverified accounts.
 
 **What the email contains.** Supabase's free plan does **not** allow editing
 email templates while using its built-in sender, and the default sender is
 heavily rate-limited. The default email contains a **confirmation link**, which
 works: clicking it returns to the site, signs the customer in and flips
-`verified`. The screen also accepts a **6-digit code** � that appears once a
+`verified`. The screen also accepts a **code** (6–8 digits) that appears once a
 custom SMTP sender is connected (the template then includes `{{ .Token }}`).
 
-**Free SMTP.** Create a Brevo account (free, 300 emails/day) ? *SMTP & API ?
+**Free SMTP.** Create a Brevo account (free, 300 emails/day) → *SMTP & API →
 SMTP*, verify a sender address, then set the host `smtp-relay.brevo.com`, port
-`587`, the login and the SMTP key in *Supabase ? Authentication ? Emails ? SMTP
+`587`, the login and the SMTP key in *Supabase → Authentication → Emails → SMTP
 Settings*. Resend (100 emails/day) works too but needs a verified domain to
 email arbitrary customers. Once SMTP is saved, the template becomes editable and
 the code flow is complete.
@@ -211,8 +211,11 @@ allow-list contains `https://naffatennisacademy.netlify.app/**` and
 `http://localhost:8888/**`, so links return to the right place.
 
 The phone number stays a contact field: staff see it on every booking, and it is
-normalised to E.164 (`0792093186` ? `+962792093186`). SMS/phone verification is
-switched off entirely (no test numbers, phone provider disabled).
+normalised to E.164 (`0792093186` → `+962792093186`). It is also checked offline
+for plausible shape (Jordanian mobile/landline prefixes, or any other E.164
+number), so obvious typos are rejected at sign-up, profile save and staff
+booking — no SMS is sent. SMS/phone verification is switched off entirely (no
+test numbers, phone provider disabled).
 
 Unverified customers see a *Verify* button on **My bookings**, and the payment
 screen sends them back to it.
