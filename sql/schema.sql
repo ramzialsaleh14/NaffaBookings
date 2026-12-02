@@ -709,7 +709,11 @@ $$;
 -- RPC: staff delete an unpaid booking and notify the customer
 -- ---------------------------------------------------------------------------
 
-create or replace function public.staff_delete_booking(p_booking uuid)
+-- Replaced by staff_cancel_booking(booking, note); dropping the old one-argument
+-- signature keeps `select staff_delete_booking(id)` from becoming ambiguous.
+drop function if exists public.staff_delete_booking(uuid);
+
+create or replace function public.staff_cancel_booking(p_booking uuid, p_note text default null)
 returns jsonb
 language plpgsql
 volatile
@@ -719,6 +723,8 @@ as $$
 declare
   v_row public.bookings;
   v_court_name text;
+  v_email text;
+  v_note text;
 begin
   if not public.is_staff() then
     raise exception 'not_staff' using errcode = '42501';
@@ -732,7 +738,13 @@ begin
     raise exception 'booking_paid' using errcode = '42501';
   end if;
 
+  v_note := nullif(btrim(coalesce(p_note, '')), '');
+  if v_note is not null and length(v_note) > 500 then
+    v_note := left(v_note, 500);
+  end if;
+
   select name into v_court_name from public.courts where id = v_row.court_id;
+  select email into v_email from auth.users where id = v_row.user_id;
 
   if v_row.user_id is not null then
     insert into public.notifications (user_id, kind, payload)
@@ -744,14 +756,28 @@ begin
         'court_name', coalesce(v_court_name, ''),
         'booking_date', v_row.booking_date,
         'start_hour', v_row.start_hour,
-        'end_hour', v_row.end_hour
+        'end_hour', v_row.end_hour,
+        'note', coalesce(v_note, '')
       )
     );
   end if;
 
   delete from public.bookings where id = p_booking;
 
-  return jsonb_build_object('ok', true, 'reference', v_row.reference);
+  return jsonb_build_object(
+    'ok', true,
+    'reference', v_row.reference,
+    'court_name', coalesce(v_court_name, ''),
+    'booking_date', v_row.booking_date,
+    'start_hour', v_row.start_hour,
+    'end_hour', v_row.end_hour,
+    'total', v_row.total,
+    'payment_method', v_row.payment_method,
+    'customer_name', coalesce(v_row.customer_name, ''),
+    'customer_phone', coalesce(v_row.customer_phone, ''),
+    'customer_email', coalesce(v_email, ''),
+    'note', coalesce(v_note, '')
+  );
 end
 $$;
 
@@ -977,7 +1003,7 @@ grant execute on function public.create_booking(uuid, date, int, int, text, text
 grant execute on function public.staff_board(date)                  to authenticated;
 grant execute on function public.staff_create_booking(date, text, uuid, int, int, text) to authenticated;
 grant execute on function public.staff_set_payment(uuid, text)      to authenticated;
-grant execute on function public.staff_delete_booking(uuid)         to authenticated;
+grant execute on function public.staff_cancel_booking(uuid, text)      to authenticated;
 grant execute on function public.customer_cancel_booking(uuid)      to authenticated;
 grant execute on function public.mark_notifications_read()          to authenticated;
 

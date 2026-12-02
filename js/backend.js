@@ -358,18 +358,46 @@
     });
   }
 
-  function staffSetPayment(bookingId, status) {
+  function staffCancelBooking(bookingId, note) {
     return ensureClient().then(function (sb) {
-      return sb.rpc('staff_set_payment', { p_booking: bookingId, p_status: status });
+      return sb.rpc('staff_cancel_booking', { p_booking: bookingId, p_note: note || null });
     }).then(function (res) {
       if (res.error) throw res.error;
-      return res.data;
+      return res.data || null;
     });
   }
 
-  function staffDeleteBooking(bookingId) {
+  /* Posts the cancellation to the Netlify function, which re-checks our staff
+     role server-side before talking to SMTP. Resolves false rather than
+     throwing: the booking is already cancelled, so the caller just warns. */
+  function sendCancelEmail(booking, note) {
     return ensureClient().then(function (sb) {
-      return sb.rpc('staff_delete_booking', { p_booking: bookingId });
+      return sb.auth.getSession().then(function (res) {
+        var session = res.data && res.data.session;
+        if (!session) return false;
+        return global.fetch('/.netlify/functions/cancel-email', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + session.access_token
+          },
+          body: JSON.stringify({ booking: booking, note: note || '' })
+        }).then(function (response) {
+          if (response.ok) return response.json().then(function (body) { return Boolean(body && body.ok); });
+          return response.text().then(function (text) {
+            global.console.warn('cancel email failed', response.status, text.slice(0, 200));
+            return false;
+          });
+        });
+      });
+    }).catch(function () {
+      return false;
+    });
+  }
+
+  function staffSetPayment(bookingId, status) {
+    return ensureClient().then(function (sb) {
+      return sb.rpc('staff_set_payment', { p_booking: bookingId, p_status: status });
     }).then(function (res) {
       if (res.error) throw res.error;
       return res.data;
@@ -467,7 +495,8 @@
     staffBoard: staffBoard,
     staffCreateBooking: staffCreateBooking,
     staffSetPayment: staffSetPayment,
-    staffDeleteBooking: staffDeleteBooking,
+    staffCancelBooking: staffCancelBooking,
+    sendCancelEmail: sendCancelEmail,
     staffUpdateSettings: staffUpdateSettings,
     staffUpdateCourts: staffUpdateCourts,
     subscribeBookings: subscribeBookings,

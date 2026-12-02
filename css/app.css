@@ -435,14 +435,36 @@ main { min-height: calc(100vh - var(--header-h) - 220px); padding-block: 28px 72
 .hour-empty { font-size: 13.5px; color: var(--muted); padding: 10px 0; }
 
 .book-mode { width: fit-content; margin: 0 0 18px; }
-.book-mode button { white-space: nowrap; }
-.pick-label {
+.book-mode button { white-space: nowrap; }.pick-label {
   font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
   color: var(--muted); font-weight: 600; margin: 18px 0 8px;
 }
 .panel > .pick-label:first-of-type { margin-top: 0; }
 .court-pick { display: flex; flex-wrap: wrap; gap: 8px; }
 .court-pick-chip { padding: 9px 14px; text-align: start; }
+
+/* Modal (staff cancel note) */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 90;
+  background: rgba(4, 13, 28, .55);
+  display: grid; place-items: center; padding: 20px;
+  overflow-y: auto;
+}
+.modal {
+  width: 100%; max-width: 460px; margin: auto;
+  box-shadow: var(--shadow-lg); border: 1px solid var(--line);
+}
+.modal h2 { font-size: 19px; letter-spacing: -.01em; }
+.modal textarea { resize: vertical; min-height: 84px; font-family: inherit; }
+.modal-actions {
+  display: flex; justify-content: flex-end; gap: 10px;
+  margin-top: 18px; flex-wrap: wrap;
+}
+.note-quote {
+  margin-top: 8px; padding: 9px 12px;
+  background: var(--surface-2); border-inline-start: 3px solid var(--lime);
+  border-radius: 6px; font-size: 13.5px; color: var(--ink-2);
+}
 
 /* Sticky booking bar */
 .summary-bar {

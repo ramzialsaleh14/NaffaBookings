@@ -27,6 +27,7 @@
     notice: '',
     form: null,
     settingsDraft: null,
+    cancelTarget: null,
     connectionError: ''
   };
 
@@ -627,8 +628,35 @@
       html = viewHome();
     }
 
-    app.innerHTML = html;
+    app.innerHTML = html + cancelDialog();
     updateChrome();
+  }
+
+  /* Reception types the reason before the booking disappears; it is stored on
+     the notification, shown in the customer's Messages and emailed to them. */
+  function cancelDialog() {
+    var target = state.cancelTarget;
+    if (!target) return '';
+    return '<div class="modal-backdrop" data-action="cancel-close">' +
+      '<form class="modal card" data-form="cancel" role="dialog" aria-modal="true" aria-labelledby="cancelTitle">' +
+        '<h2 id="cancelTitle">' + esc(t('staff.cancelTitle', { ref: target.reference })) + '</h2>' +
+        '<p class="muted small">' + esc(t('staff.cancelSub')) + '</p>' +
+        (target.error ? '<div class="form-error" style="margin-top:12px">' + esc(target.error) + '</div>' : '') +
+        '<div class="field" style="margin-top:14px">' +
+          '<label for="cancelNote">' + esc(t('staff.cancelNote')) + '</label>' +
+          '<textarea class="input" id="cancelNote" name="note" rows="3" maxlength="500" ' +
+            'placeholder="' + esc(t('staff.cancelNotePlaceholder')) + '"' +
+            (target.busy ? ' disabled' : '') + '>' + esc(target.note || '') + '</textarea>' +
+          '<span class="hint">' + esc(t('staff.cancelNoteHint')) + '</span>' +
+        '</div>' +
+        '<div class="modal-actions">' +
+          '<button type="button" class="btn" data-action="cancel-dismiss"' + (target.busy ? ' disabled' : '') + '>' +
+            esc(t('common.cancel')) + '</button>' +
+          '<button type="submit" class="btn btn-danger"' + (target.busy ? ' disabled' : '') + '>' +
+            esc(t('staff.cancelConfirmBtn')) + '</button>' +
+        '</div>' +
+      '</form>' +
+    '</div>';
   }
 
   function updateChrome() {
@@ -701,19 +729,52 @@
   }
 
   function deleteBooking(id, reference) {
-    var message = t('staff.deleteConfirm', { ref: reference });
-    if (!window.confirm(message)) return;
-
-    state.busy = true;
+    state.cancelTarget = { id: id, reference: reference || '', note: '', error: '', busy: false };
     render();
-    B.staffDeleteBooking(id).then(function () {
-      state.busy = false;
-      toast(t('staff.deleted', { ref: reference }), 'ok');
+  }
+
+  function closeCancelDialog() {
+    state.cancelTarget = null;
+    render();
+  }
+
+  function confirmCancel(form) {
+    var target = state.cancelTarget;
+    if (!target || target.busy) return;
+    var data = new FormData(form);
+    var note = String(data.get('note') || '').trim();
+    target.note = note;
+    target.error = '';
+    target.busy = true;
+    render();
+
+    B.staffCancelBooking(target.id, note).then(function (result) {
+      target.busy = false;
+      state.cancelTarget = null;
+      toast(t('staff.deleted', { ref: target.reference }), 'ok');
       loadBoard(state.date, true);
+      return notifyCancelled(result, note);
     }).catch(function (err) {
-      state.busy = false;
-      toast(B.friendlyError(err), 'error');
+      if (state.cancelTarget) {
+        state.cancelTarget.busy = false;
+        state.cancelTarget.error = B.friendlyError(err);
+      }
       render();
+    });
+  }
+
+  /* The booking is already gone at this point, so a mail failure must never
+     look like a failed cancellation — reception gets told to phone instead. */
+  function notifyCancelled(result, note) {
+    var booking = result || {};
+    if (!booking.customer_email) {
+      toast(t('staff.cancelNoEmail'), 'error');
+      return Promise.resolve(false);
+    }
+    return B.sendCancelEmail(booking, note).then(function (sent) {
+      if (sent) toast(t('staff.cancelEmailSent', { email: booking.customer_email }), 'ok');
+      else toast(t('staff.cancelEmailFailed', { email: booking.customer_email }), 'error');
+      return sent;
     });
   }
 
@@ -893,6 +954,20 @@
         deleteBooking(trigger.getAttribute('data-id'), trigger.getAttribute('data-ref'));
         return;
       }
+      if (action === 'cancel-close') {
+        /* Only the backdrop itself dismisses: a click on the dialog's own
+           buttons bubbles up here and must not close anything. */
+        if (ev.target !== trigger) return;
+        if (state.cancelTarget && state.cancelTarget.busy) return;
+        closeCancelDialog();
+        return;
+      }
+      if (action === 'cancel-dismiss') {
+        ev.preventDefault();
+        if (state.cancelTarget && state.cancelTarget.busy) return;
+        closeCancelDialog();
+        return;
+      }
       if (action === 'mark-paid') { markPaid(trigger.getAttribute('data-id')); return; }
       if (action === 'mark-unpaid') { markUnpaid(trigger.getAttribute('data-id')); return; }
       if (action === 'toggle-menu') {
@@ -926,6 +1001,7 @@
       if (kind === 'signin') signIn(form);
       else if (kind === 'new-booking') saveBooking(form);
       else if (kind === 'settings') saveSettings(form);
+      else if (kind === 'cancel') { ev.stopPropagation(); confirmCancel(form); }
     });
 
     var menuBtn = document.getElementById('menuBtn');

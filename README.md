@@ -136,8 +136,32 @@ clock and a stale page cannot be trusted:
 | Paid | No button — refunds are a reception decision |
 | Someone else's booking | `not_your_booking` |
 
-Staff continue to delete unpaid bookings from the board without the time limit,
-and the free hour shows up on both sides as soon as the row is gone.
+### When reception cancels a booking
+
+From the board, **Delete** opens a dialog asking for a note. One action then:
+frees the hours, stores the note on the customer's notification (shown in
+*My bookings → Messages*) and emails it to them.
+
+- `staff_cancel_booking(booking, note)` returns the customer's name, phone and
+  **email**, plus the booking details, so the browser has everything the email
+  needs. The note is trimmed and capped at 500 characters; empty means the
+  standard notice.
+- `.netlify/functions/cancel-email` sends it. The browser posts the RPC output
+  with the staff member's Supabase token, and the function re-checks
+  `public.is_staff()` server-side before touching SMTP — a customer who calls
+  the endpoint directly gets `403`.
+- Delivery is best effort **after** the cancellation is committed, so a mail
+  failure never shows as a failed cancellation: reception sees *"Booking
+  cancelled, but the email … failed — please call them"* instead.
+
+Function environment variables (Netlify → Project configuration → Environment
+variables; never in the repo): `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SMTP_HOST`,
+`SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `MAIL_FROM_NAME`, `SITE_URL`.
+The SMTP client is hand-written ([`netlify/functions/lib/smtp.js`](netlify/functions/lib/smtp.js))
+to keep the function dependency-free — no `node_modules` to bundle.
+
+Staff can still delete unpaid bookings without the one-hour limit, and the free
+hour shows up on both sides as soon as the row is gone.
 
 ## What staff see
 
@@ -149,8 +173,8 @@ and the free hour shows up on both sides as soon as the row is gone.
 3. **Check bookings** — one grid with every hour of all three courts for any
    date. Paid, unpaid and manual bookings are colour-coded, and each booking
    shows the customer's phone number (tap to call). Unpaid bookings get
-   **Mark paid** and **Delete**; paid ones get **Mark unpaid**. Deleting frees
-   the hours and writes a message to the customer's account.
+   **Mark paid** and **Delete**; paid ones get **Mark unpaid**. **Delete** asks
+   for a note, then frees the hours, messages the customer and emails them.
 4. **Add booking manually** — date + customer name + court + from/to hour, for
    walk-ins and phone calls. It appears on the board instantly, tagged *Manual*.
    Staff are not limited to the customer booking window.
@@ -333,7 +357,8 @@ js/staff.js         sign in, dashboard, day board, manual booking
 sql/schema.sql      tables, RLS, RPCs, exclusion constraint (run once)
 sql/staff-account.sql  how to issue an employee account
 sql/demo-data.sql   optional sample bookings
-netlify.toml        publish root, /staff rewrites, headers
+netlify.toml        publish root, /staff rewrites, headers, functions dir
+netlify/functions/  cancel-email.js (staff-gated) + lib/smtp.js
 assets/             logo master, mark crop, favicons, og image
 emails/             branded confirmation email (Supabase Auth template)
 tools/serve.py      local server with the same rewrites

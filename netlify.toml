@@ -3,6 +3,18 @@
 [build]
   publish = "."
 
+# Cancel-notification email sender (see netlify/functions/cancel-email.js).
+# Its settings come from environment variables, never from this file.
+[functions]
+  directory = "netlify/functions"
+
+# The function sources sit inside the published folder; keep them off the web.
+[[redirects]]
+  from = "/netlify/functions/*"
+  to = "/404.html"
+  status = 404
+  force = true
+
 # The concept links to /staff, /staff/home, /staff/bookings … — all of them are
 # served by staff.html, which routes on the hash (#/home, #/bookings, #/new).
 [[redirects]]

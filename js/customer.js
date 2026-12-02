@@ -1080,6 +1080,9 @@
         '<div class="grow">' +
           '<h3>' + esc(t('notif.cancelledTitle')) + (payload.reference ? ' · ' + esc(payload.reference) : '') + '</h3>' +
           '<p>' + esc(body) + '</p>' +
+          (payload.note
+            ? '<p class="note-quote" dir="auto">' + esc(payload.note) + '</p>'
+            : '') +
         '</div>' +
       '</div>';
     }).join('') + '</div>';
