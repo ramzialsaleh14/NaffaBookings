@@ -182,39 +182,40 @@ in the system.
 ---
 
 ## Phone verification (OTP)
+## Email verification (OTP)
 
-Registering sends a **6-digit code by SMS** and asks for it before the account
-is considered confirmed. The flow uses Supabase Auth (phone provider); the
-verified flag is mirrored to `profiles.phone_verified` by a trigger, and staff
-see the number on every booking.
+Registering sends a confirmation email (Supabase Auth) and the customer confirms
+the address before the account can book. The verified flag is mirrored from
+`auth.users.email_confirmed_at` to `profiles.verified` by a trigger, so it is
+enforced in the database, not just the screen.
 
-**Current state: ON, with test numbers only.** `require_phone_verification` is
-`true`, so `create_booking` refuses unverified accounts. No SMS gateway is
-connected yet, so only the numbers in the project's `sms_test_otp` can receive a
-code — both use code **`123456`**:
+**Current state: ON.** `require_verification` is `true`, so `create_booking`
+refuses unverified accounts. Staff toggle it in *Staff ? Settings*.
 
-| Number | Use |
-| --- | --- |
-| `+962 792 093 186` | the owner's own account |
-| `+962 790 000 000` | a spare demo account |
+**What the email contains.** Supabase's free plan does **not** allow editing
+email templates while using its built-in sender, and the default sender is
+heavily rate-limited. The default email contains a **confirmation link**, which
+works: clicking it returns to the site, signs the customer in and flips
+`verified`. The screen also accepts a **6-digit code** � that appears once a
+custom SMTP sender is connected (the template then includes `{{ .Token }}`).
 
-To let a client or a friend try the site before a gateway exists, add their
-number in *Authentication → Phone → Test phone numbers* (or tell me and I'll add
-it), or switch the requirement off in *Staff → Settings*.
+**Free SMTP.** Create a Brevo account (free, 300 emails/day) ? *SMTP & API ?
+SMTP*, verify a sender address, then set the host `smtp-relay.brevo.com`, port
+`587`, the login and the SMTP key in *Supabase ? Authentication ? Emails ? SMTP
+Settings*. Resend (100 emails/day) works too but needs a verified domain to
+email arbitrary customers. Once SMTP is saved, the template becomes editable and
+the code flow is complete.
 
-**Connecting a real sender.** Supabase can either use Twilio directly
-(*Authentication → Providers → Phone*) or route through the **Send SMS Hook**
-(`auth-hooks/send-sms-hook`) to any provider — a small Netlify function with the
-hook secret. Twilio to Jordan costs **$0.4429 per SMS** plus ~$1.15/month for a
-number; WhatsApp authentication messages are cheaper but need a Meta business
-account, a WhatsApp sender and an approved authentication template.
+**Redirects.** The project's *Site URL* is the Netlify domain and the redirect
+allow-list contains `https://naffatennisacademy.netlify.app/**` and
+`http://localhost:8888/**`, so links return to the right place.
 
-When the sender works: send one real test code, then delete the two test numbers
-from `sms_test_otp` so no account can be opened with a guessed code.
+The phone number stays a contact field: staff see it on every booking, and it is
+normalised to E.164 (`0792093186` ? `+962792093186`). SMS/phone verification is
+switched off entirely (no test numbers, phone provider disabled).
 
 Unverified customers see a *Verify* button on **My bookings**, and the payment
-screen sends them back to it. Numbers typed as `0792093186` are converted to
-`+962792093186` before the code is requested.
+screen sends them back to it.
 
 ---
 

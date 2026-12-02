@@ -483,9 +483,9 @@
       openHour: draft ? draft.openHour : (s.open_hour == null ? 8 : s.open_hour),
       closeHour: draft ? draft.closeHour : (s.close_hour == null ? 22 : s.close_hour),
       nightFromHour: draft ? draft.nightFromHour : (s.night_from_hour == null ? 18 : s.night_from_hour),
-      requirePhoneVerification: draft
-        ? draft.requirePhoneVerification
-        : Boolean(s.require_phone_verification)
+      requireVerification: draft
+        ? draft.requireVerification
+        : Boolean(s.require_verification)
     };
 
     var hourOptions = function (selected, min, max) {
@@ -585,8 +585,8 @@
         '<div class="card">' +
           '<h2 style="font-size:17px">' + esc(t('staff.phoneVerifyTitle')) + '</h2>' +
           '<label class="check-row" for="st_require_phone">' +
-            '<input type="checkbox" id="st_require_phone" name="requirePhoneVerification"' +
-              (values.requirePhoneVerification ? ' checked' : '') + ' />' +
+            '<input type="checkbox" id="st_require_phone" name="requireVerification"' +
+              (values.requireVerification ? ' checked' : '') + ' />' +
             '<span>' +
               '<strong>' + esc(t('staff.requirePhone')) + '</strong>' +
               '<small>' + esc(t('staff.requirePhoneHint')) + '</small>' +
@@ -796,7 +796,7 @@
       closeHour: Number(data.get('closeHour')),
       nightFromHour: Number(data.get('nightFromHour'))
     };
-    payload.requirePhoneVerification = Boolean(data.get('requirePhoneVerification'));
+    payload.requireVerification = Boolean(data.get('requireVerification'));
 
     var courts = [];
     form.querySelectorAll('[data-court-row]').forEach(function (row) {

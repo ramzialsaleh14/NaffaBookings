@@ -72,7 +72,7 @@
     invalid_payment_method: 'errors.invalidPayment',
     invalid_price: 'errors.invalidPrice',
     duplicate_court_name: 'errors.duplicateCourtName',
-    phone_not_verified: 'errors.phoneNotVerified',
+    not_verified: 'errors.notVerified',
     court_not_found: 'errors.courtNotFound',
     invalid_status: 'errors.generic'
   };
@@ -97,8 +97,9 @@
     if (/invalid token|token has expired|invalid otp|otp.*expired|invalid.*verification/i.test(raw)) {
       return t('errors.otpInvalid');
     }
-    if (/security purposes|only request this after|rate limit|too many/i.test(raw)) return t('errors.otpTooMany');
+    if (/email rate limit|security purposes|only request this after|rate limit|too many/i.test(raw)) return t('errors.otpTooMany');
     if (/phone provider|error sending|sms|unable to send|invalid phone/i.test(raw)) return t('errors.smsNotConfigured');
+    if (/error sending.*email|smtp|email.*not.*(sent|configured)|unable to send/i.test(raw)) return t('errors.emailNotConfigured');
     if (/failed to fetch|networkerror|load failed/i.test(raw)) return t('errors.network');
 
     return t('errors.generic');
@@ -161,20 +162,26 @@
     });
   }
 
-  /* Sends a 6-digit code to the phone (Supabase Auth). The account must already
-     be signed in — this attaches the number and starts the confirmation. */
-  function sendPhoneOtp(phone) {
+  /* Sends a 6-digit code by email (Supabase Auth). The account must already be
+     signed in and must exist, so a stray call cannot create users. */
+  function sendEmailOtp(email) {
     return ensureClient().then(function (sb) {
-      return sb.auth.updateUser({ phone: phone });
+      return sb.auth.signInWithOtp({
+        email: email,
+        options: {
+          shouldCreateUser: false,
+          emailRedirectTo: global.location.origin + global.location.pathname
+        }
+      });
     }).then(function (res) {
       if (res.error) throw res.error;
       return true;
     });
   }
 
-  function verifyPhoneOtp(phone, token) {
+  function verifyEmailOtp(email, token) {
     return ensureClient().then(function (sb) {
-      return sb.auth.verifyOtp({ phone: phone, token: token, type: 'phone_change' });
+      return sb.auth.verifyOtp({ email: email, token: token, type: 'email' });
     }).then(function (res) {
       if (res.error) throw res.error;
       return res.data.session || null;
@@ -195,7 +202,7 @@
         var user = res.data && res.data.user;
         if (!user) return null;
         return sb.from('profiles')
-          .select('id, full_name, phone, phone_verified, role, username')
+          .select('id, full_name, phone, verified, role, username')
           .eq('id', user.id)
           .maybeSingle()
           .then(function (row) {
@@ -352,8 +359,7 @@
         p_open_hour: payload.openHour,
         p_close_hour: payload.closeHour,
         p_night_from_hour: payload.nightFromHour,
-        p_require_phone_verification: Boolean(payload.requirePhoneVerification),
-        p_latitude: payload.latitude == null ? null : payload.latitude,
+        p_require_verification: Boolean(payload.requireVerification),
         p_longitude: payload.longitude == null ? null : payload.longitude
       });
     }).then(function (res) {
@@ -419,8 +425,8 @@
     signOut: signOut,
     resetPassword: resetPassword,
     updatePassword: updatePassword,
-    sendPhoneOtp: sendPhoneOtp,
-    verifyPhoneOtp: verifyPhoneOtp,
+    sendEmailOtp: sendEmailOtp,
+    verifyEmailOtp: verifyEmailOtp,
     onAuthStateChange: onAuthStateChange,
     profile: profile,
     updateProfile: updateProfile,

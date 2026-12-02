@@ -42,7 +42,7 @@
     authMode: 'login',
     authError: '',
     authNotice: '',
-    verifyPhone: '',
+    verifyEmail: '',
     otpSentAt: 0,
     verifyTicker: null,
     pending: null,
@@ -108,18 +108,16 @@
     return s.night_from_hour == null ? 18 : Number(s.night_from_hour);
   }
 
-  function phoneVerificationRequired() {
-    return Boolean(settingsFor(state.date).require_phone_verification);
+  function verificationRequired() {
+    return Boolean(settingsFor(state.date).require_verification);
   }
 
-  function phoneVerified() {
-    return Boolean(state.profile && state.profile.phone_verified);
+  function profileVerified() {
+    return Boolean(state.profile && state.profile.verified);
   }
 
-  function profilePhone() {
-    if (state.profile && state.profile.phone) return state.profile.phone;
-    if (state.session && state.session.user && state.session.user.phone) return state.session.user.phone;
-    return '';
+  function accountEmail() {
+    return (state.session && state.session.user && state.session.user.email) || '';
   }
 
   function hourPrice(court, date, hour) {
@@ -618,7 +616,7 @@
         '<div class="form-grid">' +
           field('fullName', 'text', 'auth.name', 'name', 'autocomplete="name" autofocus') +
           field('email', 'email', 'auth.email', 'email', 'autocomplete="email" inputmode="email"') +
-          field('phone', 'tel', 'auth.phone', 'tel', 'autocomplete="tel" inputmode="tel"', 'auth.phoneHint') +
+          field('phone', 'tel', 'auth.phone', 'tel', 'autocomplete="tel" inputmode="tel"') +
           field('password', 'password', 'auth.password', 'current-password', 'autocomplete="new-password" minlength="6"') +
         '</div>' +
         '<div style="margin-top:18px"><button class="btn btn-primary btn-block btn-lg" type="submit"' +
@@ -641,13 +639,17 @@
           (state.busy ? ' disabled' : '') + '>' + esc(t('auth.updatePassword')) + '</button></div>' +
       '</form>';
     } else if (mode === 'verify') {
-      var target = state.verifyPhone || profilePhone();
-      body = target
+      var target = state.verifyEmail || accountEmail();
+      body = profileVerified()
+        ? '<div class="form-ok" style="margin-bottom:16px">' + esc(t('auth.phoneVerified')) + '</div>' +
+          '<button type="button" class="btn btn-primary btn-block btn-lg" data-action="skip-verify">' +
+            esc(t('common.continue')) + '</button>'
+        : target
         ? '<form data-form="verify" novalidate>' +
             '<div class="form-grid">' +
               '<div class="field">' +
                 '<label for="f_code">' + esc(t('auth.code')) + '</label>' +
-                '<input class="input" id="f_code" name="token" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" required autofocus />' +
+                '<input class="input" id="f_code" name="token" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]*" required autofocus />' +
               '</div>' +
             '</div>' +
             '<div style="margin-top:18px"><button class="btn btn-primary btn-block btn-lg" type="submit"' +
@@ -656,7 +658,8 @@
           '<p class="form-note">' +
             '<button type="button" class="link" id="resendCode" data-action="resend-code">' + esc(t('auth.resend')) + '</button>' +
             ' · <button type="button" class="link" data-action="skip-verify">' + esc(t('auth.skip')) + '</button>' +
-          '</p>'
+          '</p>' +
+          '<p class="hour-hint" style="text-align:center;margin-top:6px">' + esc(t('auth.orLink')) + '</p>'
         : '<p class="muted">' + esc(t('auth.noPhone')) + '</p>' +
           '<p class="form-note"><a class="link" href="#/account">' + esc(t('account.profile')) + '</a></p>';
     } else {
@@ -693,7 +696,7 @@
       '<div class="card">' +
         gate + notice + error +
         '<h1>' + esc(t(pair[0])) + '</h1>' +
-        '<p class="muted">' + esc(t(pair[1], { phone: state.verifyPhone || profilePhone() })) + '</p>' +
+        '<p class="muted">' + esc(t(pair[1], { email: state.verifyEmail || accountEmail() })) + '</p>' +
         body +
       '</div>' +
     '</div>';
@@ -756,10 +759,10 @@
             (state.busy ? ' disabled' : '') + '>' +
             esc(state.busy ? t('common.saving') : t('payment.confirm')) +
           '</button>' +
-          (phoneVerificationRequired() && !phoneVerified()
+          (verificationRequired() && !profileVerified()
             ? '<p class="form-error" style="margin-top:12px">' + esc(t('payment.verifyNote')) + '</p>' +
-              '<button type="button" class="btn btn-block" style="margin-top:10px" data-action="verify-phone">' +
-                esc(t('auth.verifyPhoneCta')) + '</button>'
+              '<button type="button" class="btn btn-block" style="margin-top:10px" data-action="verify-email">' +
+                esc(t('auth.verifyEmailCta')) + '</button>'
             : '') +
         '</div>' +
       '</div>';
@@ -871,21 +874,21 @@
   function profileCard() {
     var name = state.profile ? state.profile.full_name : displayName();
     var phone = state.profile ? state.profile.phone : '';
-    var verified = phoneVerified();
+    var verified = profileVerified();
     return '<div class="card">' +
       '<div class="row" style="gap:14px">' +
         '<span class="court-avatar" style="width:52px;height:52px;border-radius:16px;font-size:17px">' + esc(U.initials(name)) + '</span>' +
         '<div class="grow">' +
           '<strong style="font-size:17px">' + esc(name || '') + '</strong>' +
-          '<p class="small muted">' + esc(state.session.user.email) + '</p>' +
+          '<p class="small muted" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+            '<bdi>' + esc(state.session.user.email) + '</bdi>' +
+            '<span class="badge ' + (verified ? 'badge-paid' : 'badge-unpaid') + '">' +
+              esc(t(verified ? 'account.phoneVerified' : 'account.phoneUnverified')) + '</span>' +
+            (verified ? '' : '<button type="button" class="link small" data-action="verify-email">' +
+              esc(t('account.verifyPhone')) + '</button>') +
+          '</p>' +
           (phone
-            ? '<p class="small muted" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
-                '<bdi>' + esc(U.formatPhone(phone)) + '</bdi>' +
-                '<span class="badge ' + (verified ? 'badge-paid' : 'badge-unpaid') + '">' +
-                  esc(t(verified ? 'account.phoneVerified' : 'account.phoneUnverified')) + '</span>' +
-                (verified ? '' : '<button type="button" class="link small" data-action="verify-phone">' +
-                  esc(t('account.verifyPhone')) + '</button>') +
-              '</p>'
+            ? '<p class="small muted"><bdi>' + esc(U.formatPhone(phone)) + '</bdi></p>'
             : '') +
         '</div>' +
       '</div>' +
@@ -1004,7 +1007,7 @@
   function afterSignIn() {
     stopResendTicker();
     return refreshAuth().then(function () {
-      state.verifyPhone = '';
+      state.verifyEmail = '';
       if (state.bookings !== null) { state.bookings = null; state.notes = null; }
       if (state.pending) {
         var pending = state.pending;
@@ -1046,9 +1049,10 @@
         })
         .catch(done);
     } else if (mode === 'register') {
+      var email = String(data.get('email') || '').trim();
       var phone = U.normalizePhone(String(data.get('phone') || '').trim());
       B.signUp({
-        email: String(data.get('email') || '').trim(),
+        email: email,
         password: String(data.get('password') || ''),
         fullName: String(data.get('fullName') || '').trim(),
         phone: phone
@@ -1061,8 +1065,7 @@
           return null;
         }
         return refreshAuth().then(function () {
-          if (!phone) return afterSignIn();
-          return beginPhoneVerification(phone).then(function () {
+          return beginEmailVerification(email).then(function () {
             go('#/auth/verify');
           });
         });
@@ -1088,11 +1091,11 @@
         render();
         return;
       }
-      B.verifyPhoneOtp(state.verifyPhone || profilePhone(), token).then(function () {
+      B.verifyEmailOtp(state.verifyEmail || accountEmail(), token).then(function () {
         return refreshAuth();
       }).then(function () {
         state.busy = false;
-        state.verifyPhone = '';
+        state.verifyEmail = '';
         state.authError = '';
         toast(t('auth.phoneVerified'), 'ok');
         return afterSignIn();
@@ -1100,16 +1103,16 @@
     }
   }
 
-  /* Sends (or re-sends) the 6-digit code. Never throws: the verify screen shows
-     the problem and still offers "skip for now". */
-  function beginPhoneVerification(phone) {
-    state.verifyPhone = U.normalizePhone(phone);
+  /* Sends (or re-sends) the 6-digit code by email. Never throws: the verify
+     screen shows the problem and still offers "skip for now". */
+  function beginEmailVerification(email) {
+    state.verifyEmail = email || accountEmail();
     state.authError = '';
     state.authNotice = '';
     state.otpSentAt = Date.now();
     startResendTicker();
 
-    return B.sendPhoneOtp(state.verifyPhone).then(function () {
+    return B.sendEmailOtp(state.verifyEmail).then(function () {
       return true;
     }).catch(function (err) {
       state.authError = B.friendlyError(err);
@@ -1177,7 +1180,7 @@
       go('#/auth/login');
       return;
     }
-    if (phoneVerificationRequired() && !phoneVerified()) {
+    if (verificationRequired() && !profileVerified()) {
       state.pending = { courtId: detail.court.id, start: detail.start, end: detail.end, date: state.date };
       state.verifyPhone = profilePhone();
       go('#/auth/verify');
@@ -1331,8 +1334,8 @@
       }
 
       if (action === 'resend-code') {
-        var target = state.verifyPhone || profilePhone();
-        if (target) beginPhoneVerification(target).then(render);
+        var target = state.verifyEmail || accountEmail();
+        if (target) beginEmailVerification(target).then(render);
         return;
       }
 
@@ -1341,13 +1344,13 @@
         return;
       }
 
-      if (action === 'verify-phone') {
-        state.verifyPhone = profilePhone();
-        if (!state.verifyPhone) {
+      if (action === 'verify-email' || action === 'verify-phone') {
+        var email = accountEmail();
+        if (!email) {
           toast(t('auth.noPhone'), 'error');
           return;
         }
-        beginPhoneVerification(state.verifyPhone).then(function () { go('#/auth/verify'); });
+        beginEmailVerification(email).then(function () { go('#/auth/verify'); });
         return;
       }
 
@@ -1446,6 +1449,13 @@
     else state.sel = { courtId: courtId, start: hour, end: hour + 1 };
   }
 
+  /* Landing back from the email link (or re-entering the verify screen after
+     the code was accepted) should continue the booking, not show the form. */
+  function verificationComplete() {
+    var r = currentRoute();
+    return r.name === 'auth' && r.mode === 'verify' && profileVerified();
+  }
+
   /* ---------------------------------------------------------------- start */
 
   function start() {
@@ -1482,7 +1492,8 @@
           if (changed) {
             B.profile().then(function (profile) {
               state.profile = profile;
-              render();
+              if (verificationComplete()) afterSignIn();
+              else render();
             }).catch(function () { render(); });
           }
           if (event === 'SIGNED_OUT') {
@@ -1493,7 +1504,8 @@
           }
         }).catch(function () {});
       }
-      route();
+      if (verificationComplete()) afterSignIn();
+      else route();
     });
   }
 
