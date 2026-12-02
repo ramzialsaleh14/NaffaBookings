@@ -5,6 +5,7 @@ Static site (no build step) on **Netlify**, data in **Supabase** (Postgres +
 Auth + Row Level Security). English and Arabic, with a full RTL layout.
 
 **Live:** <https://naffatennisacademy.netlify.app> · **Staff:** <https://naffatennisacademy.netlify.app/staff>
+**Code:** <https://github.com/ramzialsaleh14/NaffaBookings> (branch `main`)
 
 > Already deployed and wired to project `ssyfekvrjmvqmkhlepsu`: the schema is
 > applied, e-mail confirmation is off, and one staff account exists
