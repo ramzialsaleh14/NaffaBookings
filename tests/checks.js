@@ -120,6 +120,18 @@ check('local Jordanian numbers become E.164', () => {
   assert.equal(U.normalizePhone(''), '');
 });
 
+check('phone validity check accepts real formats and rejects junk', () => {
+  assert.equal(U.validatePhone('0792093186').ok, true);
+  assert.equal(U.validatePhone('0792093186').e164, '+962792093186');
+  assert.equal(U.validatePhone('+962 78 123 4567').ok, true);
+  assert.equal(U.validatePhone('+962 6 555 1234').type, 'landline');
+  assert.equal(U.validatePhone('+1 415 555 2671').ok, true);
+  assert.equal(U.validatePhone('07920931').ok, false);
+  assert.equal(U.validatePhone('12345').ok, false);
+  assert.equal(U.validatePhone('not a phone').ok, false);
+  assert.equal(U.validatePhone('').empty, true);
+});
+
 check('html escaping neutralises markup', () => {
   assert.equal(U.escapeHtml('<img src=x onerror="a">'), '&lt;img src=x onerror=&quot;a&quot;&gt;');
 });

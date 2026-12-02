@@ -448,7 +448,7 @@
             '</div>' +
             '<div class="field">' +
               '<label for="nb_phone">' + esc(t('auth.phone')) + ' <span class="muted">(' + esc(t('common.optional')) + ')</span></label>' +
-              '<input class="input" id="nb_phone" name="phone" type="tel" value="' + esc(form.phone || '') + '" />' +
+              '<input class="input" id="nb_phone" name="phone" type="tel" placeholder="+962 79 123 4567" value="' + esc(form.phone || '') + '" />' +
             '</div>' +
             '<div class="field">' +
               '<label for="nb_start">' + esc(t('staff.fromHour')) + '</label>' +
@@ -766,6 +766,11 @@
     if (!payload.date) { state.formError = t('errors.invalidDate'); render(); return; }
     if (payload.name.length < 2) { state.formError = t('errors.invalidName'); render(); return; }
     if (!(payload.end > payload.start)) { state.formError = t('errors.invalidHours'); render(); return; }
+    if (payload.phone) {
+      var phoneCheck = U.validatePhone(payload.phone);
+      if (!phoneCheck.ok) { state.formError = t('errors.phoneInvalid'); render(); return; }
+      payload.phone = phoneCheck.e164;
+    }
 
     state.busy = true;
     render();

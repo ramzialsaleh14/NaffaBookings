@@ -616,7 +616,7 @@
         '<div class="form-grid">' +
           field('fullName', 'text', 'auth.name', 'name', 'autocomplete="name" autofocus') +
           field('email', 'email', 'auth.email', 'email', 'autocomplete="email" inputmode="email"') +
-          field('phone', 'tel', 'auth.phone', 'tel', 'autocomplete="tel" inputmode="tel"') +
+          field('phone', 'tel', 'auth.phone', 'tel', 'autocomplete="tel" inputmode="tel" placeholder="+962 79 123 4567"') +
           field('password', 'password', 'auth.password', 'current-password', 'autocomplete="new-password" minlength="6"') +
         '</div>' +
         '<div style="margin-top:18px"><button class="btn btn-primary btn-block btn-lg" type="submit"' +
@@ -897,7 +897,7 @@
           '<div class="field"><label for="p_name">' + esc(t('auth.name')) + '</label>' +
             '<input class="input" id="p_name" name="fullName" type="text" value="' + esc(name || '') + '" required /></div>' +
           '<div class="field"><label for="p_phone">' + esc(t('auth.phone')) + '</label>' +
-            '<input class="input" id="p_phone" name="phone" type="tel" value="' + esc(phone || '') + '" /></div>' +
+            '<input class="input" id="p_phone" name="phone" type="tel" placeholder="+962 79 123 4567" value="' + esc(phone || '') + '" /></div>' +
         '</div>' +
         '<button class="btn btn-sm" type="submit" style="margin-top:14px"' + (state.busy ? ' disabled' : '') + '>' +
           esc(t('account.editProfile')) + '</button>' +
@@ -1050,7 +1050,14 @@
         .catch(done);
     } else if (mode === 'register') {
       var email = String(data.get('email') || '').trim();
-      var phone = U.normalizePhone(String(data.get('phone') || '').trim());
+      var phoneCheck = U.validatePhone(String(data.get('phone') || ''));
+      if (!phoneCheck.ok) {
+        state.busy = false;
+        state.authError = t('errors.phoneInvalid');
+        render();
+        return;
+      }
+      var phone = phoneCheck.e164;
       B.signUp({
         email: email,
         password: String(data.get('password') || ''),
@@ -1147,12 +1154,18 @@
 
   function handleProfileSubmit(form) {
     var data = new FormData(form);
+    var rawPhone = String(data.get('phone') || '').trim();
+    var phoneCheck = rawPhone ? U.validatePhone(rawPhone) : { ok: true, e164: '' };
+    if (!phoneCheck.ok) {
+      toast(t('errors.phoneInvalid'), 'error');
+      return;
+    }
     state.busy = true;
     render();
     B.updateProfile({
       id: state.session.user.id,
       fullName: String(data.get('fullName') || '').trim(),
-      phone: U.normalizePhone(String(data.get('phone') || '').trim())
+      phone: phoneCheck.e164
     }).then(function (profile) {
       state.busy = false;
       state.profile = profile;

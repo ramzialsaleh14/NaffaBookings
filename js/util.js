@@ -182,6 +182,18 @@
     return raw;
   }
 
+  /* Offline validity check — no SMS, no API. Accepts Jordanian mobiles
+     (+962 77/78/79 xxxxxxx), Jordanian landlines and any other E.164 number. */
+  function validatePhone(value) {
+    var raw = String(value == null ? '' : value).trim();
+    if (!raw) return { ok: false, empty: true, e164: '' };
+    var e164 = normalizePhone(raw);
+    if (/^\+9627[789]\d{7}$/.test(e164)) return { ok: true, e164: e164, type: 'mobile' };
+    if (/^\+962[2-9]\d{7}$/.test(e164)) return { ok: true, e164: e164, type: 'landline' };
+    if (/^\+[1-9]\d{7,14}$/.test(e164)) return { ok: true, e164: e164, type: 'international' };
+    return { ok: false, empty: false, e164: e164 };
+  }
+
   /* Localised court name: name_ar when the interface is Arabic and the
      academy filled one in. */
   function courtName(court, lang) {
@@ -258,6 +270,7 @@
     initials: initials,
     formatPhone: formatPhone,
     normalizePhone: normalizePhone,
+    validatePhone: validatePhone,
     courtName: courtName,
     el: el,
     on: on,
