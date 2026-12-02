@@ -221,7 +221,9 @@ the access token from `SUPABASE_ACCESS_TOKEN` and supports `--dry-run`.
 
 Without an owned domain, Brevo can verify a single sender address (e.g. a Gmail
 address), which works but shows "via brevo.com" in some clients and lands in
-spam more often. A domain (≈$12/year, DNS on Netlify) gives proper SPF/DKIM/DMARC
+spam more often. Note that Brevo refuses any sender whose domain publishes a
+DMARC policy that requires authentication — `proton.me` is `p=quarantine` and is
+rejected, while `gmail.com` and `outlook.com` are `p=none` and accepted. A domain (≈$12/year, DNS on Netlify) gives proper SPF/DKIM/DMARC
 and a sender like `bookings@naffatennisacademy.com`.
 
 The default email contains a **confirmation link**, which works: clicking it
