@@ -11,9 +11,9 @@ Auth + Row Level Security). English and Arabic, with a full RTL layout.
 > (`reception01`). Change that password in *Authentication → Users* and set your
 > real phone / CliQ alias in [`js/config.js`](js/config.js).
 
-Built from [`Naffa_Tennis_Booking_Concept_Demo.pdf`](../../Downloads/Naffa_Tennis_Booking_Concept_Demo.pdf.md)
-and modelled on the structure of the `invoicespayments` project: plain HTML/CSS/JS,
-`supabase-js` loaded from a CDN, and a `sql/` folder you run once in the dashboard.
+Built from the *Naffa Tennis Booking Concept Demo* PDF and modelled on the
+structure of the `invoicespayments` project: plain HTML/CSS/JS, `supabase-js`
+loaded from a CDN, and a `sql/` folder you run once in the dashboard.
 
 ---
 
