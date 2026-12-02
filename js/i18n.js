@@ -325,7 +325,7 @@
     },
 
     ar: {
-      'brand.name': 'نافا تنس',
+      'brand.name': 'نفاع تنس',
       'brand.sub': 'أكاديمية',
 
       'nav.book': 'احجز ملعباً',
@@ -437,7 +437,7 @@
       'auth.loginBtn': 'تسجيل الدخول',
       'auth.registerBtn': 'إنشاء حساب',
       'auth.forgot': 'نسيت كلمة المرور؟',
-      'auth.newHere': 'جديد في نافا تنس؟',
+      'auth.newHere': 'جديد في نفاع تنس؟',
       'auth.haveAccount': 'لديك حساب بالفعل؟',
       'auth.loginLink': 'تسجيل الدخول',
       'auth.registerLink': 'إنشاء حساب',
@@ -555,7 +555,7 @@
       'errors.nameRequired': 'أدخل اسمك.',
 
       'staff.signInTitle': 'دخول الموظفين',
-      'staff.signInSub': 'بوابة موظفي أكاديمية نافا تنس',
+      'staff.signInSub': 'بوابة موظفي أكاديمية نفاع تنس',
       'staff.username': 'اسم المستخدم',
       'staff.password': 'كلمة المرور',
       'staff.signIn': 'تسجيل الدخول',
