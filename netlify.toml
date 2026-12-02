@@ -29,16 +29,17 @@
   [headers.values]
     Cache-Control = "public, max-age=0, must-revalidate"
 
-# Assets are referenced with ?v=N, so they can be cached for a long time.
+# Asset names are not hashed at build time, so they must be revalidated; a
+# device otherwise keeps an old app running for a year after a deploy.
 [[headers]]
   for = "/css/*"
   [headers.values]
-    Cache-Control = "public, max-age=31536000, immutable"
+    Cache-Control = "public, max-age=0, must-revalidate"
 
 [[headers]]
   for = "/js/*"
   [headers.values]
-    Cache-Control = "public, max-age=31536000, immutable"
+    Cache-Control = "public, max-age=0, must-revalidate"
 
 # The Supabase URL and publishable key are read from this file; keep it fresh.
 [[headers]]
