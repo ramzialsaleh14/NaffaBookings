@@ -363,7 +363,7 @@
       : '';
 
     var phone = booking.customer_phone
-      ? '<a class="chip-phone" dir="ltr" href="tel:' + esc(String(booking.customer_phone).replace(/[^\d+]/g, '')) + '">' +
+      ? '<a class="chip-phone" dir="ltr" href="tel:' + esc(U.normalizePhone(booking.customer_phone)) + '">' +
           esc(U.formatPhone(booking.customer_phone)) + '</a>'
       : '';
 

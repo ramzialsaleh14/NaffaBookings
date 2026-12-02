@@ -160,11 +160,12 @@
     return (parts[0].charAt(0) + (parts[1] ? parts[1].charAt(0) : '')).toUpperCase();
   }
 
-  /* Supabase stores phone numbers as E.164 digits without the plus. */
+  /* Supabase stores phone numbers as E.164 digits without the plus. Display
+     them the same way everywhere, including numbers saved before this rule. */
   function formatPhone(value) {
     var raw = String(value == null ? '' : value).trim();
     if (!raw) return '';
-    if (/^\d{6,15}$/.test(raw)) return '+' + raw;
+    if (/^[+\d][\d\s\-().]*$/.test(raw)) return normalizePhone(raw);
     return raw;
   }
 

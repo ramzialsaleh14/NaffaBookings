@@ -105,9 +105,10 @@ check('initials are two letters at most', () => {
   assert.equal(U.initials(''), '?');
 });
 
-check('phone numbers get their plus back', () => {
+check('phone numbers display in E.164', () => {
   assert.equal(U.formatPhone('962790000000'), '+962790000000');
-  assert.equal(U.formatPhone('+962 79 000 0000'), '+962 79 000 0000');
+  assert.equal(U.formatPhone('+962 79 000 0000'), '+962790000000');
+  assert.equal(U.formatPhone('0792093186'), '+962792093186');
   assert.equal(U.formatPhone(''), '');
 });
 
