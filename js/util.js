@@ -160,6 +160,27 @@
     return (parts[0].charAt(0) + (parts[1] ? parts[1].charAt(0) : '')).toUpperCase();
   }
 
+  /* Supabase stores phone numbers as E.164 digits without the plus. */
+  function formatPhone(value) {
+    var raw = String(value == null ? '' : value).trim();
+    if (!raw) return '';
+    if (/^\d{6,15}$/.test(raw)) return '+' + raw;
+    return raw;
+  }
+
+  /* Jordanian numbers are typed every way possible: 0792093186, 792093186,
+     +962792093186. Supabase wants E.164, so normalise before sending a code. */
+  function normalizePhone(value) {
+    var raw = String(value == null ? '' : value).trim().replace(/[\s\-().]/g, '');
+    if (!raw) return '';
+    if (raw.charAt(0) === '+') return raw;
+    if (/^00/.test(raw)) return '+' + raw.slice(2);
+    if (/^0\d{8,9}$/.test(raw)) return '+962' + raw.slice(1);
+    if (/^962\d{7,9}$/.test(raw)) return '+' + raw;
+    if (/^7\d{8}$/.test(raw)) return '+962' + raw;
+    return raw;
+  }
+
   /* Localised court name: name_ar when the interface is Arabic and the
      academy filled one in. */
   function courtName(court, lang) {
@@ -234,6 +255,8 @@
     money: money,
     escapeHtml: escapeHtml,
     initials: initials,
+    formatPhone: formatPhone,
+    normalizePhone: normalizePhone,
     courtName: courtName,
     el: el,
     on: on,

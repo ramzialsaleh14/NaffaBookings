@@ -72,6 +72,7 @@
     invalid_payment_method: 'errors.invalidPayment',
     invalid_price: 'errors.invalidPrice',
     duplicate_court_name: 'errors.duplicateCourtName',
+    phone_not_verified: 'errors.phoneNotVerified',
     court_not_found: 'errors.courtNotFound',
     invalid_status: 'errors.generic'
   };
@@ -93,6 +94,11 @@
     if (/already registered|already been registered/i.test(raw)) return t('errors.emailTaken');
     if (/password should be at least/i.test(raw)) return t('errors.weakPassword');
     if (/unable to validate email|invalid email/i.test(raw)) return t('errors.invalidEmail');
+    if (/invalid token|token has expired|invalid otp|otp.*expired|invalid.*verification/i.test(raw)) {
+      return t('errors.otpInvalid');
+    }
+    if (/security purposes|only request this after|rate limit|too many/i.test(raw)) return t('errors.otpTooMany');
+    if (/phone provider|error sending|sms|unable to send|invalid phone/i.test(raw)) return t('errors.smsNotConfigured');
     if (/failed to fetch|networkerror|load failed/i.test(raw)) return t('errors.network');
 
     return t('errors.generic');
@@ -155,6 +161,26 @@
     });
   }
 
+  /* Sends a 6-digit code to the phone (Supabase Auth). The account must already
+     be signed in — this attaches the number and starts the confirmation. */
+  function sendPhoneOtp(phone) {
+    return ensureClient().then(function (sb) {
+      return sb.auth.updateUser({ phone: phone });
+    }).then(function (res) {
+      if (res.error) throw res.error;
+      return true;
+    });
+  }
+
+  function verifyPhoneOtp(phone, token) {
+    return ensureClient().then(function (sb) {
+      return sb.auth.verifyOtp({ phone: phone, token: token, type: 'phone_change' });
+    }).then(function (res) {
+      if (res.error) throw res.error;
+      return res.data.session || null;
+    });
+  }
+
   function onAuthStateChange(handler) {
     return ensureClient().then(function (sb) {
       return sb.auth.onAuthStateChange(function (event, session) {
@@ -169,7 +195,7 @@
         var user = res.data && res.data.user;
         if (!user) return null;
         return sb.from('profiles')
-          .select('id, full_name, phone, role, username')
+          .select('id, full_name, phone, phone_verified, role, username')
           .eq('id', user.id)
           .maybeSingle()
           .then(function (row) {
@@ -326,6 +352,7 @@
         p_open_hour: payload.openHour,
         p_close_hour: payload.closeHour,
         p_night_from_hour: payload.nightFromHour,
+        p_require_phone_verification: Boolean(payload.requirePhoneVerification),
         p_latitude: payload.latitude == null ? null : payload.latitude,
         p_longitude: payload.longitude == null ? null : payload.longitude
       });
@@ -392,6 +419,8 @@
     signOut: signOut,
     resetPassword: resetPassword,
     updatePassword: updatePassword,
+    sendPhoneOtp: sendPhoneOtp,
+    verifyPhoneOtp: verifyPhoneOtp,
     onAuthStateChange: onAuthStateChange,
     profile: profile,
     updateProfile: updateProfile,

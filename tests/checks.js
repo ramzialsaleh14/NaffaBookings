@@ -105,6 +105,20 @@ check('initials are two letters at most', () => {
   assert.equal(U.initials(''), '?');
 });
 
+check('phone numbers get their plus back', () => {
+  assert.equal(U.formatPhone('962790000000'), '+962790000000');
+  assert.equal(U.formatPhone('+962 79 000 0000'), '+962 79 000 0000');
+  assert.equal(U.formatPhone(''), '');
+});
+
+check('local Jordanian numbers become E.164', () => {
+  assert.equal(U.normalizePhone('0792093186'), '+962792093186');
+  assert.equal(U.normalizePhone('792093186'), '+962792093186');
+  assert.equal(U.normalizePhone('00962792093186'), '+962792093186');
+  assert.equal(U.normalizePhone('+962 79 209 3186'), '+962792093186');
+  assert.equal(U.normalizePhone(''), '');
+});
+
 check('html escaping neutralises markup', () => {
   assert.equal(U.escapeHtml('<img src=x onerror="a">'), '&lt;img src=x onerror=&quot;a&quot;&gt;');
 });

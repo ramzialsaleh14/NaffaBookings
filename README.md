@@ -111,9 +111,10 @@ to `staff.html`.
 2. **Dashboard** — today at a glance: hours booked per court, unpaid count,
    money collected.
 3. **Check bookings** — one grid with every hour of all three courts for any
-   date. Paid, unpaid and manual bookings are colour-coded. Unpaid bookings get
-   **Mark paid** and **Delete**; deleting frees the hours and writes a message to
-   the customer's account. Paid bookings are locked.
+   date. Paid, unpaid and manual bookings are colour-coded, and each booking
+   shows the customer's phone number (tap to call). Unpaid bookings get
+   **Mark paid** and **Delete**; paid ones get **Mark unpaid**. Deleting frees
+   the hours and writes a message to the customer's account.
 4. **Add booking manually** — date + customer name + court + from/to hour, for
    walk-ins and phone calls. It appears on the board instantly, tagged *Manual*.
    Staff are not limited to the customer booking window.
@@ -174,8 +175,34 @@ disagree with what the customer was shown.
 directly. Staff bookings are not limited.
 
 **Payment.** Cash and CliQ are settled at the academy, so every booking is
-created `unpaid`. Staff mark it paid at the desk. There is no card processor and
-no card data anywhere in the system.
+created `unpaid`. Staff mark it paid at the desk, and can put it back to unpaid
+if a payment is reversed. There is no card processor and no card data anywhere
+in the system.
+
+---
+
+## Phone verification (OTP)
+
+Registering sends a **6-digit code by SMS** and asks for it before the account
+is considered confirmed. The flow uses Supabase Auth (phone provider); the
+verified flag is mirrored to `profiles.phone_verified` by a trigger, and staff
+see the number on every booking.
+
+**It needs an SMS gateway.** Under *Authentication → Providers → Phone*, connect
+a provider such as Twilio (Account SID, Auth Token, Message Service SID). Until
+that is done only test numbers work — this project has
+`sms_test_otp = 962790000000=123456`, i.e. phone `+962 790 000 000` with code
+`123456`. Replace it in *Authentication → Phone → Test phone numbers* or clear
+it once Twilio is connected.
+
+**Enforcement** is the switch *Staff → Settings → Require a verified phone to
+book*. It is **off** by default so the site keeps accepting bookings before the
+gateway is connected; turn it on once SMS delivery works. `create_booking` then
+refuses unverified accounts on the server.
+
+Unverified customers see a *Verify* button on **My bookings**, and the payment
+screen sends them back to it. Numbers typed as `0792093186` are converted to
+`+962792093186` before the code is requested.
 
 ---
 

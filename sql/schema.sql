@@ -38,6 +38,7 @@ create table if not exists public.academy_settings (
   open_hour       int  not null default 8  check (open_hour between 0 and 23),
   close_hour      int  not null default 22 check (close_hour between 1 and 24),
   night_from_hour int  not null default 18 check (night_from_hour between 0 and 24),
+  require_phone_verification boolean not null default false,
   updated_at      timestamptz not null default now(),
   constraint academy_settings_hours check (close_hour > open_hour)
 );
@@ -50,6 +51,7 @@ alter table public.academy_settings add column if not exists address         tex
 alter table public.academy_settings add column if not exists latitude        double precision not null default 31.98104038178138;
 alter table public.academy_settings add column if not exists longitude       double precision not null default 35.906361953987705;
 alter table public.academy_settings add column if not exists night_from_hour int not null default 18;
+alter table public.academy_settings add column if not exists require_phone_verification boolean not null default false;
 
 insert into public.academy_settings (id) values (1) on conflict (id) do nothing;
 
@@ -81,10 +83,13 @@ create table if not exists public.profiles (
   id         uuid primary key references auth.users (id) on delete cascade,
   full_name  text not null default '',
   phone      text not null default '',
+  phone_verified boolean not null default false,
   role       text not null default 'customer' check (role in ('customer', 'staff')),
   username   text unique,
   created_at timestamptz not null default now()
 );
+
+alter table public.profiles add column if not exists phone_verified boolean not null default false;
 
 -- Every new auth account gets a profile. Staff are promoted afterwards with
 -- sql/staff-account.sql (never from the browser).
@@ -110,6 +115,29 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- Phone verification happens in Supabase Auth (OTP). When Auth records the
+-- confirmation, mirror the number and the flag onto the profile so the app and
+-- the booking rules can read them without touching the auth schema.
+create or replace function public.handle_user_updated()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update public.profiles p
+     set phone = coalesce(nullif(new.phone, ''), p.phone),
+         phone_verified = (new.phone_confirmed_at is not null)
+   where p.id = new.id;
+  return new;
+end
+$$;
+
+drop trigger if exists on_auth_user_updated on auth.users;
+create trigger on_auth_user_updated
+  after update of phone, phone_confirmed_at on auth.users
+  for each row execute function public.handle_user_updated();
 
 -- ---------------------------------------------------------------------------
 -- Bookings
@@ -311,7 +339,8 @@ begin
         'longitude', longitude,
         'open_hour', open_hour,
         'close_hour', close_hour,
-        'night_from_hour', night_from_hour
+        'night_from_hour', night_from_hour,
+        'require_phone_verification', require_phone_verification
       )
       from public.academy_settings where id = 1
     ),
@@ -441,6 +470,15 @@ begin
     raise exception 'invalid_name' using errcode = '22023';
   end if;
 
+  if coalesce(v_settings.require_phone_verification, false) then
+    if not exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid() and p.phone_verified
+    ) then
+      raise exception 'phone_not_verified' using errcode = '22023';
+    end if;
+  end if;
+
   v_total := public.court_total(p_court_id, p_start, p_end);
 
   /* The phone from the form wins; otherwise fall back to the account's. */
@@ -500,7 +538,8 @@ begin
         'longitude', longitude,
         'open_hour', open_hour,
         'close_hour', close_hour,
-        'night_from_hour', night_from_hour
+        'night_from_hour', night_from_hour,
+        'require_phone_verification', require_phone_verification
       )
       from public.academy_settings where id = 1
     ),
@@ -694,6 +733,9 @@ $$;
 -- RPC: staff edit the academy details, hours and price of night hours
 -- ---------------------------------------------------------------------------
 
+-- Replaced below with a version that also stores the phone-verification switch.
+drop function if exists public.staff_update_settings(text, text, text, text, int, int, int, double precision, double precision);
+
 create or replace function public.staff_update_settings(
   p_academy_name    text,
   p_phone           text,
@@ -702,6 +744,7 @@ create or replace function public.staff_update_settings(
   p_open_hour       int,
   p_close_hour      int,
   p_night_from_hour int,
+  p_require_phone_verification boolean default false,
   p_latitude        double precision default null,
   p_longitude       double precision default null
 )
@@ -740,6 +783,7 @@ begin
          open_hour       = p_open_hour,
          close_hour      = p_close_hour,
          night_from_hour = p_night_from_hour,
+         require_phone_verification = coalesce(p_require_phone_verification, false),
          latitude        = coalesce(p_latitude, latitude),
          longitude       = coalesce(p_longitude, longitude),
          updated_at      = now()
@@ -867,7 +911,7 @@ grant execute on function public.staff_set_payment(uuid, text)      to authentic
 grant execute on function public.staff_delete_booking(uuid)         to authenticated;
 grant execute on function public.mark_notifications_read()          to authenticated;
 
-grant execute on function public.staff_update_settings(text, text, text, text, int, int, int, double precision, double precision) to authenticated;
+grant execute on function public.staff_update_settings(text, text, text, text, int, int, int, boolean, double precision, double precision) to authenticated;
 grant execute on function public.staff_update_courts(jsonb)         to authenticated;
 
 -- Internal helpers: only the SECURITY DEFINER functions above call them.

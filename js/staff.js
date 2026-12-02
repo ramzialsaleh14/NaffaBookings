@@ -342,17 +342,29 @@
   function bookingCell(booking, col, row, span) {
     var cls = 'booking-chip ' + (booking.payment_status === 'paid' ? 'is-paid' : 'is-unpaid') +
       (booking.source === 'manual' ? ' is-manual' : '');
-    var actions = booking.payment_status === 'unpaid'
-      ? '<div class="chip-actions">' +
-          '<button type="button" class="btn" data-action="mark-paid" data-id="' + esc(booking.id) + '">' +
-            esc(t('staff.markPaid')) + '</button>' +
-          '<button type="button" class="btn btn-danger" data-action="delete-booking" data-id="' + esc(booking.id) +
-            '" data-ref="' + esc(booking.reference) + '">' + esc(t('staff.delete')) + '</button>' +
-        '</div>'
-      : '';
+
+    var actions;
+    if (booking.payment_status === 'paid') {
+      actions = '<div class="chip-actions">' +
+        '<button type="button" class="btn" data-action="mark-unpaid" data-id="' + esc(booking.id) + '">' +
+          esc(t('staff.markUnpaid')) + '</button>' +
+      '</div>';
+    } else {
+      actions = '<div class="chip-actions">' +
+        '<button type="button" class="btn" data-action="mark-paid" data-id="' + esc(booking.id) + '">' +
+          esc(t('staff.markPaid')) + '</button>' +
+        '<button type="button" class="btn btn-danger" data-action="delete-booking" data-id="' + esc(booking.id) +
+          '" data-ref="' + esc(booking.reference) + '">' + esc(t('staff.delete')) + '</button>' +
+      '</div>';
+    }
 
     var tag = booking.source === 'manual'
       ? '<span class="badge badge-manual">' + esc(t('staff.manualTag')) + '</span>'
+      : '';
+
+    var phone = booking.customer_phone
+      ? '<a class="chip-phone" dir="ltr" href="tel:' + esc(String(booking.customer_phone).replace(/[^\d+]/g, '')) + '">' +
+          esc(U.formatPhone(booking.customer_phone)) + '</a>'
       : '';
 
     return '<div class="board-cell" style="grid-column:' + col + '; grid-row:' + row + ' / span ' + span + '">' +
@@ -360,6 +372,7 @@
         '<span class="name" dir="auto">' + esc(booking.customer_name) + '</span>' +
         '<span class="time" dir="auto">' + esc(U.rangeLabel(booking.start_hour, booking.end_hour)) +
           ' · ' + esc(booking.reference) + '</span>' +
+        phone +
         '<span class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">' +
           '<span class="badge ' + (booking.payment_status === 'paid' ? 'badge-paid' : 'badge-unpaid') + '">' +
             esc(t(booking.payment_status === 'paid' ? 'status.paid' : 'status.unpaid')) + '</span>' +
@@ -469,7 +482,10 @@
       address: draft ? draft.address : (s.address || ''),
       openHour: draft ? draft.openHour : (s.open_hour == null ? 8 : s.open_hour),
       closeHour: draft ? draft.closeHour : (s.close_hour == null ? 22 : s.close_hour),
-      nightFromHour: draft ? draft.nightFromHour : (s.night_from_hour == null ? 18 : s.night_from_hour)
+      nightFromHour: draft ? draft.nightFromHour : (s.night_from_hour == null ? 18 : s.night_from_hour),
+      requirePhoneVerification: draft
+        ? draft.requirePhoneVerification
+        : Boolean(s.require_phone_verification)
     };
 
     var hourOptions = function (selected, min, max) {
@@ -564,6 +580,18 @@
               time: U.hourLabel(values.nightFromHour)
             })) +
           '</p>' +
+        '</div>' +
+
+        '<div class="card">' +
+          '<h2 style="font-size:17px">' + esc(t('staff.phoneVerifyTitle')) + '</h2>' +
+          '<label class="check-row" for="st_require_phone">' +
+            '<input type="checkbox" id="st_require_phone" name="requirePhoneVerification"' +
+              (values.requirePhoneVerification ? ' checked' : '') + ' />' +
+            '<span>' +
+              '<strong>' + esc(t('staff.requirePhone')) + '</strong>' +
+              '<small>' + esc(t('staff.requirePhoneHint')) + '</small>' +
+            '</span>' +
+          '</label>' +
         '</div>' +
 
         '<div class="card">' +
@@ -707,6 +735,20 @@
     });
   }
 
+  function markUnpaid(id) {
+    state.busy = true;
+    render();
+    B.staffSetPayment(id, 'unpaid').then(function (row) {
+      state.busy = false;
+      toast(t('staff.markedUnpaid', { ref: row.reference }), 'ok');
+      loadBoard(state.date, true);
+    }).catch(function (err) {
+      state.busy = false;
+      toast(B.friendlyError(err), 'error');
+      render();
+    });
+  }
+
   function saveBooking(form) {
     var data = new FormData(form);
     var payload = {
@@ -754,6 +796,7 @@
       closeHour: Number(data.get('closeHour')),
       nightFromHour: Number(data.get('nightFromHour'))
     };
+    payload.requirePhoneVerification = Boolean(data.get('requirePhoneVerification'));
 
     var courts = [];
     form.querySelectorAll('[data-court-row]').forEach(function (row) {
@@ -850,6 +893,7 @@
         return;
       }
       if (action === 'mark-paid') { markPaid(trigger.getAttribute('data-id')); return; }
+      if (action === 'mark-unpaid') { markUnpaid(trigger.getAttribute('data-id')); return; }
       if (action === 'toggle-menu') {
         var nav = document.getElementById('staffNav');
         if (nav) nav.classList.toggle('is-open');
