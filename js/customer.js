@@ -82,7 +82,7 @@
   function boardFor(date) { return state.boards[date] || null; }
 
   function settingsFor(date) {
-    var board = boardFor(date);
+    var board = boardFor(date) || boardFor(today);
     return (board && board.settings) || {
       open_hour: 8,
       close_hour: 22,
@@ -1506,6 +1506,7 @@
       }
       if (verificationComplete()) afterSignIn();
       else route();
+      if (B.configured()) ensureBoard(today);
     });
   }
 
