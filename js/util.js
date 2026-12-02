@@ -83,6 +83,18 @@
     return minutesUntilStart(booking, now) >= CANCEL_LEAD_MINUTES;
   }
 
+  /* Courts with every hour of [start, end) free. `isFree(courtId, hour)` keeps
+     the availability rules in one place. */
+  function courtsFreeForRange(courts, start, end, isFree) {
+    if (!courts || !(end > start)) return [];
+    return courts.filter(function (court) {
+      for (var h = start; h < end; h += 1) {
+        if (!isFree(court.id, h)) return false;
+      }
+      return true;
+    });
+  }
+
   function utcDateFromISO(iso) {
     var p = parseISO(iso);
     if (!p) return new Date(NaN);
@@ -276,6 +288,7 @@
     todayISO: todayISO,
     minutesUntilStart: minutesUntilStart,
     canCancel: canCancel,
+    courtsFreeForRange: courtsFreeForRange,
     formatDateLong: formatDateLong,
     formatDateShort: formatDateShort,
     weekdayShort: weekdayShort,

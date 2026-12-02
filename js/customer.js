@@ -36,6 +36,8 @@
     date: today,
     openCourt: null,
     sel: null,
+    bookMode: 'any',
+    anySel: null,
     session: null,
     profile: null,
     courts: null,
@@ -494,14 +496,116 @@
 
     state.courts = board.courts || state.courts;
 
-    var cards = board.courts.map(function (court) {
-      return courtCard(court, board);
-    }).join('');
+    var mode = state.bookMode === 'court' ? 'court' : 'any';
+    var modeTabs = '<div class="tabs book-mode" role="tablist">' +
+      modeTab('any', 'book.modeAny', mode) +
+      modeTab('court', 'book.modeCourt', mode) +
+      '</div>';
 
-    return '<div class="book-page">' + head +
-      '<div class="court-list">' + cards + '</div>' +
+    var body = mode === 'court'
+      ? '<div class="court-list">' + board.courts.map(function (court) {
+          return courtCard(court, board);
+        }).join('') + '</div>'
+      : anyCourtPanel(board);
+
+    return '<div class="book-page">' + head + modeTabs + body +
       (state.sel ? summaryBar() : '<p class="hour-hint" style="margin-top:16px">' + esc(t('book.rangeHint')) + '</p>') +
       '</div>';  }
+
+  function modeTab(value, labelKey, current) {
+    var active = value === current;
+    return '<button type="button" role="tab" aria-selected="' + (active ? 'true' : 'false') + '"' +
+      ' class="' + (active ? 'is-active' : '') + '"' +
+      ' data-action="book-mode" data-mode="' + value + '">' + esc(t(labelKey)) + '</button>';
+  }
+
+  function courtsFreeFor(date, start, end) {
+    var board = boardFor(date);
+    if (!board) return [];
+    return U.courtsFreeForRange(board.courts || [], start, end, function (courtId, hour) {
+      return isHourFree(date, courtId, hour);
+    });
+  }
+
+  function anyStartHours(date) {
+    var s = settingsFor(date);
+    var out = [];
+    for (var h = s.open_hour; h < s.close_hour; h += 1) {
+      if (courtsFreeFor(date, h, h + 1).length) out.push(h);
+    }
+    return out;
+  }
+
+  /* End hours that at least one court can cover; the run is contiguous because
+     a longer range can never free up a court that a shorter one lost. */
+  function anyEndHours(date, start) {
+    var s = settingsFor(date);
+    var out = [];
+    for (var end = start + 1; end <= s.close_hour; end += 1) {
+      if (!courtsFreeFor(date, start, end).length) break;
+      out.push(end);
+    }
+    return out;
+  }
+
+  /* Keeps state.sel pointing at a court that really can take the whole range,
+     preferring the one the customer already picked. */
+  function syncAnyCourt() {
+    var range = state.anySel;
+    if (!range) { state.sel = null; return; }
+    var free = courtsFreeFor(state.date, range.start, range.end);
+    if (!free.length) { state.sel = null; return; }
+    var keep = state.sel && free.some(function (court) { return court.id === state.sel.courtId; })
+      ? state.sel.courtId
+      : free[0].id;
+    state.sel = { courtId: keep, start: range.start, end: range.end };
+  }
+
+  function anyCourtPanel(board) {
+    var range = state.anySel;
+    var starts = anyStartHours(state.date);
+
+    var startChips = starts.length
+      ? '<div class="hour-grid">' + starts.map(function (h) {
+          var on = range && h === range.start;
+          return '<button type="button" class="hour-chip' + (on ? ' is-selected is-edge' : '') + '"' +
+            ' data-action="any-start" data-hour="' + h + '">' + esc(U.hourLabel(h)) + '</button>';
+        }).join('') + '</div>'
+      : '<p class="hour-empty">' + esc(t('book.noneFree')) + '</p>';
+
+    var tail = '';
+    if (range) {
+      var ends = anyEndHours(state.date, range.start);
+      tail += '<p class="pick-label">' + esc(t('book.pickEnd')) + '</p>' + (ends.length
+        ? '<div class="hour-grid">' + ends.map(function (h) {
+            var on = h === range.end;
+            return '<button type="button" class="hour-chip' + (on ? ' is-selected is-edge' : '') + '"' +
+              ' data-action="any-end" data-hour="' + h + '">' + esc(U.hourLabel(h)) + '</button>';
+          }).join('') + '</div>'
+        : '<p class="hour-empty">' + esc(t('book.noCourt')) + '</p>');
+
+      var free = courtsFreeFor(state.date, range.start, range.end);
+      if (free.length) {
+        tail += '<p class="pick-label">' + esc(t('book.courtAvailable')) + '</p>' +
+          '<div class="court-pick">' + free.map(function (court) {
+            var on = state.sel && state.sel.courtId === court.id;
+            return '<button type="button" class="hour-chip court-pick-chip' + (on ? ' is-selected' : '') + '"' +
+              ' data-action="pick-any-court" data-id="' + esc(court.id) + '">' +
+              esc(U.courtName(court, lang())) + ' · ' +
+              esc(money(totalFor(court, state.date, range.start, range.end))) +
+              '</button>';
+          }).join('') + '</div>';
+      }
+    }
+
+    return '<div class="panel">' +
+      '<div class="panel-head"><div>' +
+        '<h2>' + esc(t('book.anyTitle')) + '</h2>' +
+        '<p>' + esc(t('book.anySub')) + '</p>' +
+      '</div></div>' +
+      '<p class="pick-label">' + esc(t('book.pickStart')) + '</p>' + startChips + tail +
+    '</div>';
+  }
 
   function courtCard(court, board) {
     var free = freeHoursOn(state.date, court.id);
@@ -1245,6 +1349,7 @@
         courtName: courtLabel(booking.court_id)
       };
       state.sel = null;
+      state.anySel = null;
       state.payment = null;
       state.openCourt = null;
       state.bookings = null;
@@ -1259,6 +1364,7 @@
         state.date = payment.date;
         state.payment = null;
         state.sel = null;
+        state.anySel = null;
         go('#/book');
         ensureBoard(payment.date);
       } else {
@@ -1300,6 +1406,7 @@
         var id = trigger.getAttribute('data-id');
         state.openCourt = id;
         state.sel = null;
+        state.anySel = null;
         if (state.date !== today) { state.date = today; ensureBoard(today); }
         go('#/book');
         return;
@@ -1309,6 +1416,7 @@
         var date = trigger.getAttribute('data-date');
         state.date = date;
         state.sel = null;
+        state.anySel = null;
         state.openCourt = null;
         invalidateBoard(date);
         ensureBoard(date);
@@ -1331,8 +1439,45 @@
         return;
       }
 
+      if (action === 'book-mode') {
+        state.bookMode = trigger.getAttribute('data-mode') === 'court' ? 'court' : 'any';
+        if (state.bookMode === 'any' && state.sel && !state.anySel) {
+          state.anySel = { start: state.sel.start, end: state.sel.end };
+        }
+        render();
+        return;
+      }
+
+      if (action === 'any-start') {
+        var anyStart = Number(trigger.getAttribute('data-hour'));
+        state.anySel = { start: anyStart, end: anyStart + 1 };
+        syncAnyCourt();
+        render();
+        return;
+      }
+
+      if (action === 'any-end') {
+        if (!state.anySel) return;
+        state.anySel = { start: state.anySel.start, end: Number(trigger.getAttribute('data-hour')) };
+        syncAnyCourt();
+        render();
+        return;
+      }
+
+      if (action === 'pick-any-court') {
+        if (!state.sel) return;
+        state.sel = {
+          courtId: trigger.getAttribute('data-id'),
+          start: state.sel.start,
+          end: state.sel.end
+        };
+        render();
+        return;
+      }
+
       if (action === 'clear-selection') {
         state.sel = null;
+        state.anySel = null;
         render();
         return;
       }

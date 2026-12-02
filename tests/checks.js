@@ -156,6 +156,26 @@ check('paid or past bookings cannot be cancelled', () => {
   assert.equal(U.canCancel(null, now), false);
 });
 
+console.log('finding a free court');
+
+check('a range is free only when every hour of it is free on that court', () => {
+  const courts = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  const busy = { a: [10], b: [11], c: [] };
+  const isFree = (id, hour) => !busy[id].includes(hour);
+
+  assert.deepEqual(U.courtsFreeForRange(courts, 10, 12, isFree).map((c) => c.id), ['c']);
+  assert.deepEqual(U.courtsFreeForRange(courts, 12, 13, isFree).map((c) => c.id), ['a', 'b', 'c']);
+  assert.deepEqual(U.courtsFreeForRange(courts, 10, 11, isFree).map((c) => c.id), ['b', 'c']);
+});
+
+check('degenerate ranges return no courts', () => {
+  const courts = [{ id: 'a' }];
+  const isFree = () => true;
+  assert.deepEqual(U.courtsFreeForRange(courts, 10, 10, isFree), []);
+  assert.deepEqual(U.courtsFreeForRange(courts, 12, 10, isFree), []);
+  assert.deepEqual(U.courtsFreeForRange([], 10, 12, isFree), []);
+});
+
 check('html escaping neutralises markup', () => {
   assert.equal(U.escapeHtml('<img src=x onerror="a">'), '&lt;img src=x onerror=&quot;a&quot;&gt;');
 });

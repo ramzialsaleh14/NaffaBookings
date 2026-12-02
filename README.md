@@ -95,7 +95,7 @@ to `staff.html`.
 | Step | Screen |
 | --- | --- |
 | 1 | Home: three courts with today's free-hour counts |
-| 2 | **Book a court** — today and the next **2 days only** (also enforced by the database); each court expands to its free hours. Booked and already-started hours are not offered |
+| 2 | **Book a court** — today and the next **2 days only** (also enforced by the database). Two modes: *Any court* (default) asks for the hours first, then offers the courts free for the whole range; *Pick a court* lists each court's free hours. Booked and already-started hours are never offered |
 | 3 | Tap a start hour, then an end hour; the sticky bar shows court, time, hours, the day/night rate split and the total |
 | 4 | **Continue** → login gate (four fields to register: name, email, phone, password) |
 | 5 | **Payment** — cash at the academy or CliQ transfer (no online card processing) |
@@ -103,6 +103,24 @@ to `staff.html`.
 
 `My bookings` lists upcoming and past reservations and any message from staff
 (for example a cancellation), with unread ones highlighted.
+
+### Choosing hours first, court second
+
+The booking page opens on **Any court**, which flips the usual order — the
+customer picks *when* and the site works out *where*:
+
+| Step | Behaviour |
+|---|---|
+| Start hour | Only hours with at least one free court are listed |
+| Finish hour | Only ends that some single court can cover for the whole range, so a 14:00–17:00 run never quietly becomes a gap |
+| Court | Every court free across that whole range, each showing its own total; one is selected automatically, and tapping another switches to it |
+| Switch to *Pick a court* | Keeps the same hours selected, so the choice of mode is never destructive |
+
+The matching rule lives in `U.courtsFreeForRange()` ([js/util.js](js/util.js)) so
+it is unit-tested, and every candidate court is re-checked against the live board
+right before the summary bar renders. Availability is a client-side decision for
+*display* only: `create_booking` still re-validates the window, the price and the
+exclusion constraint, so a stale screen cannot double-book.
 
 ### Cancelling a booking
 
