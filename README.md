@@ -1,0 +1,183 @@
+# Naffa Tennis Academy
+
+Court booking website and staff portal for **Naffa Tennis Academy**, Amman.
+Static site (no build step) on **Netlify**, data in **Supabase** (Postgres +
+Auth + Row Level Security). English and Arabic, with a full RTL layout.
+
+Built from [`Naffa_Tennis_Booking_Concept_Demo.pdf`](../../Downloads/Naffa_Tennis_Booking_Concept_Demo.pdf.md)
+and modelled on the structure of the `invoicespayments` project: plain HTML/CSS/JS,
+`supabase-js` loaded from a CDN, and a `sql/` folder you run once in the dashboard.
+
+---
+
+## Run it locally
+
+```powershell
+python tools\serve.py          # http://localhost:8888
+```
+
+- Customer site — <http://localhost:8888/>
+- Staff portal — <http://localhost:8888/staff> (same rewrite as Netlify)
+
+`tools/serve.py` restarts instantly on refresh; there is no watch/build step.
+
+Checks for the shared logic (dates, money, dictionary parity):
+
+```powershell
+node tests\checks.js
+```
+
+---
+
+## One-time Supabase setup
+
+The project is `ssyfekvrjmvqmkhleps` → `https://ssyfekvrjmvqmkhleps.supabase.co`.
+
+1. **Create the schema** — *SQL Editor → New query*, paste all of
+   [`sql/schema.sql`](sql/schema.sql), **Run**. It creates the tables, the
+   no-double-booking constraint, the RPCs and every RLS policy, and seeds the
+   three courts. Safe to run again.
+2. **Optional sample data** — run [`sql/demo-data.sql`](sql/demo-data.sql) to
+   fill today's board with a few bookings.
+3. **Turn email confirmation off** — *Authentication → Sign In / Providers →
+   Email*: **Confirm email → OFF**, so a new customer can book immediately.
+   (Leave *Allow new users to sign up* ON: customers register themselves.)
+4. **Create the staff account** — follow [`sql/staff-account.sql`](sql/staff-account.sql):
+   add the user in *Authentication → Users* (`reception01@staff.naffatennis.academy`),
+   then run the `update` that sets `role = 'staff'`.
+5. **Fill in the config** — *Project Settings → API keys*, copy the **Project URL**
+   and the **publishable** (or legacy `anon`) key into
+   [`js/config.js`](js/config.js):
+
+   ```js
+   window.NAFFA_CONFIG = {
+     supabaseUrl: 'https://ssyfekvrjmvqmkhleps.supabase.co',
+     supabaseAnonKey: 'sb_publishable_…',
+     staffDomain: 'staff.naffatennis.academy',
+     academy: { name: '…', phone: '…', cliqAlias: '…', address: 'Amman, Jordan' }
+   };
+   ```
+
+   The publishable key is designed to ship to browsers; the policies decide what
+   it may do. **Never** put the `service_role` / secret key in this file.
+
+---
+
+## Deploy
+
+The repository root *is* the site (`netlify.toml` sets `publish = "."`).
+
+```powershell
+npx netlify deploy --prod --dir .
+```
+
+or drag the folder onto Netlify. `/#/staff` links work because `netlify.toml`
+rewrites `/staff` and `/staff/*` to `staff.html`.
+
+---
+
+## What the customer sees
+
+| Step | Screen |
+| --- | --- |
+| 1 | Home: three courts with today's free-hour counts |
+| 2 | **Book a court** — 14-day date strip; each court expands to its free hours. Booked and already-started hours are not offered |
+| 3 | Tap a start hour, then an end hour; the sticky bar shows court, time, hours and the price |
+| 4 | **Continue** → login gate (four fields to register: name, email, phone, password) |
+| 5 | **Payment** — cash at the academy or CliQ transfer (no online card processing) |
+| 6 | **Confirmed** — reference (`NTA-1042`), court, date, time, total and UNPAID status |
+
+`My bookings` lists upcoming and past reservations and any message from staff
+(for example a cancellation), with unread ones highlighted.
+
+## What staff see
+
+1. **Staff sign in** — username + password, no Register button. Accounts are
+   issued by the academy; `reception01` signs in as
+   `reception01@staff.naffatennis.academy`.
+2. **Dashboard** — today at a glance: hours booked per court, unpaid count,
+   money collected.
+3. **Check bookings** — one grid with every hour of all three courts for any
+   date. Paid, unpaid and manual bookings are colour-coded. Unpaid bookings get
+   **Mark paid** and **Delete**; deleting frees the hours and writes a message to
+   the customer's account. Paid bookings are locked.
+4. **Add booking manually** — date + customer name + court + from/to hour, for
+   walk-ins and phone calls. It appears on the board instantly, tagged *Manual*.
+
+Live updates: the staff board subscribes to Postgres changes and refreshes when
+a customer books or cancels.
+
+---
+
+## How the data works
+
+```
+courts              3 rows: name, name_ar, price_per_hour
+academy_settings    opening hours (08:00–22:00) and currency (JOD)
+profiles            one per auth user: full_name, phone, role ('customer' | 'staff')
+bookings            court + date + [start_hour, end_hour) + customer + payment
+notifications       messages for customers (cancellations)
+court_availability  public, read-only view: which hour blocks are taken
+```
+
+**Double booking cannot happen.** `bookings_no_overlap` is a GiST exclusion
+constraint on `(court_id, booking_date, int4range(start_hour, end_hour))`, so the
+database itself rejects an overlapping row even when two customers press Confirm
+at the same instant. The app turns that into *"That time was just booked by
+someone else."*
+
+**Writes go through RPCs, not the table.** There is no INSERT/UPDATE/DELETE
+policy on `bookings`; the only ways in are:
+
+| RPC | Who | What it enforces |
+| --- | --- | --- |
+| `create_booking` | signed-in customer | hours inside opening times, not in the past, real court, own account, price from the court |
+| `staff_board` | staff | returns names and payment state for a date |
+| `staff_create_booking` | staff | manual booking, paid at the desk, tagged `manual` |
+| `staff_set_payment` | staff | paid ⇄ unpaid |
+| `staff_delete_booking` | staff | **unpaid only**; writes the customer's cancellation message, then deletes the row |
+
+**Who can read what.** `court_availability` exposes only occupied hour blocks, so
+visitors can see free hours before signing in. Customers see their own bookings
+and messages; staff see everything. `is_staff()` reads `profiles.role`, and
+`role`/`username` cannot be changed from the browser (column privileges).
+
+**Time.** Hours are integers (8…21) and dates are `date`, interpreted as Jordan
+wall-clock time (`Asia/Amman`), so a booking never shifts with daylight saving or
+a device in another time zone.
+
+**Payment.** Cash and CliQ are settled at the academy, so every booking is
+created `unpaid`. Staff mark it paid at the desk. There is no card processor and
+no card data anywhere in the system.
+
+---
+
+## Files
+
+```
+index.html          customer app shell
+staff.html          staff portal shell
+css/app.css         shared styles (logical properties → RTL for free)
+js/config.js        Supabase URL + publishable key, academy details
+js/backend.js       Supabase client, RPC calls, friendly errors
+js/util.js          Amman dates, money, escaping, DOM helpers (CommonJS-exported)
+js/i18n.js          English + Arabic dictionaries, direction, `t()`
+js/customer.js      booking flow, auth, my bookings
+js/staff.js         sign in, dashboard, day board, manual booking
+sql/schema.sql      tables, RLS, RPCs, exclusion constraint (run once)
+sql/staff-account.sql  how to issue an employee account
+sql/demo-data.sql   optional sample bookings
+netlify.toml        publish root, /staff rewrites, headers
+tools/serve.py      local server with the same rewrites
+tests/checks.js     node checks for dates, money and dictionary parity
+```
+
+## Troubleshooting
+
+| Symptom | Cause |
+| --- | --- |
+| "The booking service is not configured yet" | `js/config.js` still has an empty `supabaseAnonKey` |
+| Staff sign-in says *Staff accounts only* | the account exists but `profiles.role` is still `customer` — run the update in `sql/staff-account.sql` |
+| Deleting a booking fails with *Paid bookings cannot be deleted* | mark it unpaid first, or leave it as a record |
+| New customer cannot sign in right after registering | email confirmation is ON — turn it off (step 3) |
+| Arabic layout flips but some icons point the wrong way | the arrow in *back* links flips via `[dir="rtl"]`; add new directional icons there |

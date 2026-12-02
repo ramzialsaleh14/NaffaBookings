@@ -1,0 +1,11 @@
+# Local Netlify folder
+.netlify
+
+# Python bytecode from the tools/ scripts
+__pycache__/
+*.pyc
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db
+.vscode/

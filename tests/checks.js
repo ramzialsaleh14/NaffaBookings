@@ -1,0 +1,112 @@
+/* Node checks for the pure logic: dates in Jordan time, money, and that the
+   Arabic dictionary never falls behind the English one.
+
+   Run:  node tests/checks.js
+*/
+'use strict';
+
+const assert = require('node:assert/strict');
+const path = require('node:path');
+
+const U = require(path.join(__dirname, '..', 'js', 'util.js'));
+const I18n = require(path.join(__dirname, '..', 'js', 'i18n.js'));
+
+let passed = 0;
+function check(name, fn) {
+  try {
+    fn();
+    passed += 1;
+    console.log('  ok  ' + name);
+  } catch (err) {
+    console.error('  FAIL  ' + name + '\n        ' + err.message);
+    process.exitCode = 1;
+  }
+}
+
+console.log('i18n');
+
+check('English and Arabic define the same keys', () => {
+  const en = Object.keys(I18n.STRINGS.en).sort();
+  const ar = Object.keys(I18n.STRINGS.ar).sort();
+  const missingAr = en.filter((k) => !(k in I18n.STRINGS.ar));
+  const extraAr = ar.filter((k) => !(k in I18n.STRINGS.en));
+  assert.deepEqual(missingAr, [], 'missing in ar: ' + missingAr.join(', '));
+  assert.deepEqual(extraAr, [], 'not in en: ' + extraAr.join(', '));
+});
+
+check('placeholders match between languages', () => {
+  const tokens = (text) => (String(text).match(/\{\w+\}/g) || []).sort();
+  Object.keys(I18n.STRINGS.en).forEach((key) => {
+    assert.deepEqual(tokens(I18n.STRINGS.ar[key]), tokens(I18n.STRINGS.en[key]), key);
+  });
+});
+
+check('no empty translations', () => {
+  ['en', 'ar'].forEach((lang) => {
+    Object.keys(I18n.STRINGS[lang]).forEach((key) => {
+      assert.ok(String(I18n.STRINGS[lang][key]).trim().length > 0, lang + ' ' + key);
+    });
+  });
+});
+
+console.log('dates');
+
+check('addDays crosses months and years', () => {
+  assert.equal(U.addDays('2026-12-31', 1), '2027-01-01');
+  assert.equal(U.addDays('2026-03-01', -1), '2026-02-28');
+  assert.equal(U.addDays('2028-02-28', 1), '2028-02-29');
+  assert.equal(U.addDays('2026-10-01', 30), '2026-10-31');
+});
+
+check('isValidISO rejects impossible dates', () => {
+  assert.equal(U.isValidISO('2026-10-01'), true);
+  assert.equal(U.isValidISO('2026-02-30'), false);
+  assert.equal(U.isValidISO('2026-13-01'), false);
+  assert.equal(U.isValidISO('01-10-2026'), false);
+});
+
+check('weekday is time-zone independent', () => {
+  // 1 Oct 2026 is a Thursday in Amman and everywhere else.
+  assert.equal(U.dayOfWeek('2026-10-01'), 4);
+  assert.equal(U.weekdayShort('2026-10-01', 'en'), 'Thu');
+});
+
+check('hours are padded 24-hour labels', () => {
+  assert.equal(U.hourLabel(8), '08:00');
+  assert.equal(U.hourLabel(17), '17:00');
+  assert.equal(U.hourLabel(0), '00:00');
+  assert.equal(U.rangeLabel(17, 19), '17:00 – 19:00');
+});
+
+check('nowInAmman returns a valid Amman date and hour', () => {
+  const now = U.nowInAmman();
+  assert.equal(U.isValidISO(now.date), true);
+  assert.ok(now.hour >= 0 && now.hour <= 23, 'hour ' + now.hour);
+});
+
+console.log('display');
+
+check('money keeps Latin digits in Arabic', () => {
+  const ar = U.money(30, 'JOD', 'ar');
+  assert.match(ar, /[0-9]/, 'expected Latin digits, got ' + ar);
+  assert.match(U.money(30, 'JOD', 'en'), /30/);
+});
+
+check('court names fall back to the English name', () => {
+  const court = { name: 'Court 2', name_ar: 'الملعب 2' };
+  assert.equal(U.courtName(court, 'ar'), 'الملعب 2');
+  assert.equal(U.courtName({ name: 'Court 3' }, 'ar'), 'Court 3');
+  assert.equal(U.courtName(court, 'en'), 'Court 2');
+});
+
+check('initials are two letters at most', () => {
+  assert.equal(U.initials('Omar Haddad'), 'OH');
+  assert.equal(U.initials('Dana'), 'D');
+  assert.equal(U.initials(''), '?');
+});
+
+check('html escaping neutralises markup', () => {
+  assert.equal(U.escapeHtml('<img src=x onerror="a">'), '&lt;img src=x onerror=&quot;a&quot;&gt;');
+});
+
+console.log('\n' + passed + ' checks passed' + (process.exitCode ? ' — with failures' : ''));
