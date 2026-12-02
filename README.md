@@ -188,17 +188,29 @@ is considered confirmed. The flow uses Supabase Auth (phone provider); the
 verified flag is mirrored to `profiles.phone_verified` by a trigger, and staff
 see the number on every booking.
 
-**It needs an SMS gateway.** Under *Authentication → Providers → Phone*, connect
-a provider such as Twilio (Account SID, Auth Token, Message Service SID). Until
-that is done only test numbers work — this project has
-`sms_test_otp = 962790000000=123456`, i.e. phone `+962 790 000 000` with code
-`123456`. Replace it in *Authentication → Phone → Test phone numbers* or clear
-it once Twilio is connected.
+**Current state: ON, with test numbers only.** `require_phone_verification` is
+`true`, so `create_booking` refuses unverified accounts. No SMS gateway is
+connected yet, so only the numbers in the project's `sms_test_otp` can receive a
+code — both use code **`123456`**:
 
-**Enforcement** is the switch *Staff → Settings → Require a verified phone to
-book*. It is **off** by default so the site keeps accepting bookings before the
-gateway is connected; turn it on once SMS delivery works. `create_booking` then
-refuses unverified accounts on the server.
+| Number | Use |
+| --- | --- |
+| `+962 792 093 186` | the owner's own account |
+| `+962 790 000 000` | a spare demo account |
+
+To let a client or a friend try the site before a gateway exists, add their
+number in *Authentication → Phone → Test phone numbers* (or tell me and I'll add
+it), or switch the requirement off in *Staff → Settings*.
+
+**Connecting a real sender.** Supabase can either use Twilio directly
+(*Authentication → Providers → Phone*) or route through the **Send SMS Hook**
+(`auth-hooks/send-sms-hook`) to any provider — a small Netlify function with the
+hook secret. Twilio to Jordan costs **$0.4429 per SMS** plus ~$1.15/month for a
+number; WhatsApp authentication messages are cheaper but need a Meta business
+account, a WhatsApp sender and an approved authentication template.
+
+When the sender works: send one real test code, then delete the two test numbers
+from `sms_test_otp` so no account can be opened with a guessed code.
 
 Unverified customers see a *Verify* button on **My bookings**, and the payment
 screen sends them back to it. Numbers typed as `0792093186` are converted to
