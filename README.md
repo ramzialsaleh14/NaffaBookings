@@ -188,9 +188,19 @@ the address before the account can book. The verified flag is mirrored from
 `auth.users.email_confirmed_at` to `profiles.verified` by a trigger, so it is
 enforced in the database, not just the screen.
 
-**Current state: OFF.** `require_verification` is `false`, so customers can book
-straight after registering. The whole flow is already wired; flipping the toggle
-in *Staff → Settings* makes `create_booking` refuse unverified accounts.
+**Current state: ON.** `require_verification` is `true` and
+`mailer_autoconfirm` is `false`, so a new customer cannot sign in — let alone
+book — until the code from the email is entered (or the link is opened).
+`create_booking` refuses unverified accounts at the database level; staff toggle
+the rule in *Staff → Settings*.
+
+Live sender: Brevo SMTP relay as `Naffa Tennis Academy <ramzialsaleh14@gmail.com>`
+(freemail sender, see below), auth rate limit raised from 2 to 30 emails/hour.
+Swap the sender — no code change — with the same script once a domain exists.
+
+Operations note: if a customer's email bounces or lands in spam, they are stuck
+at the code screen. Staff can always book for them from *Add booking*, and the
+address can be fixed in *Authentication → Users*.
 
 **Why the default sender cannot be used.** With Supabase's built-in mailer the
 project is limited to **2 messages per hour**, and — more importantly — Auth
