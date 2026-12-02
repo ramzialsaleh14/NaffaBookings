@@ -657,7 +657,7 @@
           '</form>' +
           '<p class="form-note">' +
             '<button type="button" class="link" id="resendCode" data-action="resend-code">' + esc(t('auth.resend')) + '</button>' +
-            ' · <button type="button" class="link" data-action="skip-verify">' + esc(t('auth.skip')) + '</button>' +
+            (state.session ? ' · <button type="button" class="link" data-action="skip-verify">' + esc(t('auth.skip')) + '</button>' : '') +
           '</p>' +
           '<p class="hour-hint" style="text-align:center;margin-top:6px">' + esc(t('auth.orLink')) + '</p>'
         : '<p class="muted">' + esc(t('auth.noPhone')) + '</p>' +
@@ -1066,9 +1066,16 @@
       }).then(function (result) {
         state.busy = false;
         if (!result.session) {
-          state.authMode = 'login';
+          /* Confirmation is required: Supabase already sent the signup email,
+             and the account cannot sign in until it is confirmed, so show the
+             code screen rather than a login form. */
+          state.authMode = 'verify';
+          state.verifyEmail = email;
+          state.authError = '';
           state.authNotice = t('auth.verifyEmail');
-          go('#/auth/login');
+          state.otpSentAt = Date.now();
+          startResendTicker();
+          go('#/auth/verify');
           return null;
         }
         return refreshAuth().then(function () {
@@ -1098,7 +1105,7 @@
         render();
         return;
       }
-      B.verifyEmailOtp(state.verifyEmail || accountEmail(), token).then(function () {
+      B.verifyEmailOtp(state.verifyEmail || accountEmail(), token, state.session ? 'email' : 'signup').then(function () {
         return refreshAuth();
       }).then(function () {
         state.busy = false;

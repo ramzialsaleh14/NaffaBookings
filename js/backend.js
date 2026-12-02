@@ -162,29 +162,43 @@
     });
   }
 
-  /* Sends a 6-digit code by email (Supabase Auth). The account must already be
-     signed in and must exist, so a stray call cannot create users. */
+  /* Sends a verification code by email (Supabase Auth). The account must exist,
+     so a stray call cannot create users. A pending sign-up gets the signup
+     confirmation resent; a confirmed account gets a one-time code. */
   function sendEmailOtp(email) {
     return ensureClient().then(function (sb) {
+      var redirectTo = global.location.origin + global.location.pathname;
       return sb.auth.signInWithOtp({
         email: email,
         options: {
           shouldCreateUser: false,
-          emailRedirectTo: global.location.origin + global.location.pathname
+          emailRedirectTo: redirectTo
         }
+      }).then(function (res) {
+        if (!res.error) return true;
+        return sb.auth.resend({ type: 'signup', email: email, options: { emailRedirectTo: redirectTo } })
+          .then(function (again) {
+            if (again.error) throw again.error;
+            return true;
+          });
       });
-    }).then(function (res) {
-      if (res.error) throw res.error;
-      return true;
     });
   }
 
-  function verifyEmailOtp(email, token) {
+  /* Confirms an email with the code from the message. A pending sign-up uses
+     type 'signup', an already-confirmed account uses 'email'; try the expected
+     one first, then the other so either screen works. */
+  function verifyEmailOtp(email, token, type) {
+    var types = type === 'signup' ? ['signup', 'email'] : ['email', 'signup'];
     return ensureClient().then(function (sb) {
-      return sb.auth.verifyOtp({ email: email, token: token, type: 'email' });
-    }).then(function (res) {
-      if (res.error) throw res.error;
-      return res.data.session || null;
+      function attempt(index) {
+        return sb.auth.verifyOtp({ email: email, token: token, type: types[index] }).then(function (res) {
+          if (!res.error) return res.data.session || null;
+          if (index + 1 < types.length) return attempt(index + 1);
+          throw res.error;
+        });
+      }
+      return attempt(0);
     });
   }
 
