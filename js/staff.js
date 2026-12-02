@@ -165,11 +165,7 @@
     return '<div class="staff-signin">' +
       '<div class="card">' +
         '<span class="brand-mark" aria-hidden="true">' +
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">' +
-            '<circle cx="12" cy="12" r="9" />' +
-            '<path d="M5.3 5.3c2.9 2 4.7 5.3 4.7 8.7 0 1.6-.3 3.1-1 4.5" />' +
-            '<path d="M18.7 18.7c-2.9-2-4.7-5.3-4.7-8.7 0-1.6.3-3.1 1-4.5" />' +
-          '</svg>' +
+          '<img src="assets/logo-mark.png" alt="" width="339" height="182" />' +
         '</span>' +
         '<h1>' + esc(t('staff.signInTitle')) + '</h1>' +
         '<p class="muted">' + esc(t('staff.signInSub')) + '</p>' +

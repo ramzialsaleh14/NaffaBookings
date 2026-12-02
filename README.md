@@ -247,6 +247,31 @@ screen sends them back to it.
 
 ---
 
+## Branding
+
+The logo is the source of the palette: navy `#0c1d37` and vivid green `#14ea0e`
+(sampled from the artwork), with white for the wordmark.
+
+| Asset | Use |
+|---|---|
+| `assets/logo-original.png` | the supplied 640×640 master |
+| `assets/logo-mark.png` | crop of the n + ball, background flattened to the exact navy — used in both headers, the staff sign-in card and the confirmation email |
+| `assets/favicon-32.png`, `assets/apple-touch-icon.png` | browser/phone icons |
+| `assets/og-image.png` | link previews (`og:image`) |
+
+The mark is served on a navy tile rather than with a transparent background: the
+"n" is white, so it needs a dark plate to stay visible. `.brand-mark` is that
+tile (56×40 on desktop, 46×34 on phones); keep the tile background equal to
+`--green-900` or the seam shows.
+
+All colours live in the `:root` block of [`css/app.css`](css/app.css); the
+`--green-*` names now hold the navy scale and `--lime` the logo green, so
+anything added later inherits the brand automatically. The hero illustration in
+[`js/customer.js`](js/customer.js) and the email template use the same values
+literally.
+
+---
+
 ## Files
 
 ```
@@ -263,6 +288,7 @@ sql/schema.sql      tables, RLS, RPCs, exclusion constraint (run once)
 sql/staff-account.sql  how to issue an employee account
 sql/demo-data.sql   optional sample bookings
 netlify.toml        publish root, /staff rewrites, headers
+assets/             logo master, mark crop, favicons, og image
 emails/             branded confirmation email (Supabase Auth template)
 tools/serve.py      local server with the same rewrites
 tools/apply-email-settings.py  SMTP + email template setup via the Supabase API

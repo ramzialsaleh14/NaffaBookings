@@ -443,11 +443,11 @@
     return '<svg viewBox="0 0 400 340" preserveAspectRatio="xMidYMid slice" role="presentation">' +
       '<defs>' +
         '<linearGradient id="courtGrad" x1="0" y1="0" x2="1" y2="1">' +
-          '<stop offset="0" stop-color="#1d7a59"/><stop offset="1" stop-color="#072a1f"/>' +
+          '<stop offset="0" stop-color="#1d3a63"/><stop offset="1" stop-color="#050f22"/>' +
         '</linearGradient>' +
       '</defs>' +
       '<rect width="400" height="340" fill="url(#courtGrad)"/>' +
-      '<g fill="none" stroke="#d8f24b" stroke-opacity=".82" stroke-width="2">' +
+      '<g fill="none" stroke="#16e60f" stroke-opacity=".82" stroke-width="2">' +
         '<rect x="56" y="66" width="288" height="214" rx="3"/>' +
         '<rect x="56" y="112" width="288" height="122"/>' +
         '<line x1="200" y1="66" x2="200" y2="280"/>' +
@@ -456,9 +456,9 @@
         '<line x1="90" y1="66" x2="90" y2="280"/>' +
         '<line x1="310" y1="66" x2="310" y2="280"/>' +
       '</g>' +
-      '<circle cx="286" cy="96" r="13" fill="#d8f24b" opacity=".93"/>' +
-      '<path d="M275 89c5 4 8 10 8 17M297 104c-5-4-8-10-8-17" stroke="#0a2f23" stroke-width="2" fill="none" opacity=".55"/>' +
-      '<circle cx="118" cy="252" r="7" fill="#d8f24b" opacity=".35"/>' +
+      '<circle cx="286" cy="96" r="13" fill="#16e60f" opacity=".93"/>' +
+      '<path d="M275 89c5 4 8 10 8 17M297 104c-5-4-8-10-8-17" stroke="#06152b" stroke-width="2" fill="none" opacity=".55"/>' +
+      '<circle cx="118" cy="252" r="7" fill="#16e60f" opacity=".35"/>' +
       '</svg>';
   }
 
