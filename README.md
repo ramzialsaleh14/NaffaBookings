@@ -211,9 +211,10 @@ python tools/apply-email-settings.py \
 ```
 
 That one call sets the SMTP host/port/credentials, the From name and address,
-the subject, and installs [`emails/confirmation.html`](emails/confirmation.html)
-as the confirmation template — a branded email showing the academy name, the
-address and a `{{ .Token }}` code, with no Supabase branding anywhere. Add
+the subject, raises the auth mailer rate limit from 2 to 30 emails/hour, and
+installs [`emails/confirmation.html`](emails/confirmation.html) as the
+confirmation template — a branded email showing the academy name, the address
+and a `{{ .Token }}` code, with no Supabase branding anywhere. Add
 `--confirm email` once mail is actually arriving to require confirmation before
 booking; leave it out while the sender is still being tested. The script takes
 the access token from `SUPABASE_ACCESS_TOKEN` and supports `--dry-run`.

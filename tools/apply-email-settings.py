@@ -40,6 +40,8 @@ def build_payload(args):
         "smtp_sender_name": args.from_name,
         "mailer_subjects_confirmation": args.subject,
         "mailer_templates_confirmation_content": template,
+        # Auth ships with 2 emails/hour, which starves a booking site.
+        "rate_limit_email_sent": args.rate_limit,
     }
     if args.confirm == "email":
         payload["mailer_autoconfirm"] = False
@@ -78,6 +80,8 @@ def main():
     parser.add_argument("--from-email", required=True, help="From address shown to customers")
     parser.add_argument("--from-name", default="Naffa Tennis Academy")
     parser.add_argument("--subject", default="Confirm your Naffa Tennis Academy account")
+    parser.add_argument("--rate-limit", type=int, default=30,
+                        help="Auth emails allowed per hour (Supabase ships with 2)")
     parser.add_argument("--template", default=str(DEFAULT_TEMPLATE))
     parser.add_argument("--confirm", choices=("email", "off", "keep"), default="keep",
                         help="'email' = require confirmation, 'off' = let them book immediately")
@@ -102,6 +106,7 @@ def main():
     print("From       %s <%s>" % (config.get("smtp_sender_name"), config.get("smtp_admin_email")))
     print("Subject    %s" % config.get("mailer_subjects_confirmation"))
     print("Confirm    %s" % ("off (autoconfirm)" if config.get("mailer_autoconfirm") else "email required"))
+    print("Rate limit %s emails/hour" % config.get("rate_limit_email_sent"))
     print("Template   %s" % ("installed" if config.get("mailer_templates_confirmation_content") else "unchanged"))
 
 
