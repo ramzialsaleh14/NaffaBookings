@@ -74,6 +74,8 @@
     duplicate_court_name: 'errors.duplicateCourtName',
     not_verified: 'errors.notVerified',
     court_not_found: 'errors.courtNotFound',
+    too_late_to_cancel: 'errors.tooLateCancel',
+    not_your_booking: 'errors.notYours',
     invalid_status: 'errors.generic'
   };
 
@@ -298,6 +300,17 @@
     });
   }
 
+  /* Releases a customer's own unpaid booking. The database enforces both the
+     ownership and the one-hour cutoff, so a stale screen cannot slip through. */
+  function cancelBooking(bookingId) {
+    return ensureClient().then(function (sb) {
+      return sb.rpc('customer_cancel_booking', { p_booking: bookingId });
+    }).then(function (res) {
+      if (res.error) throw res.error;
+      return res.data || null;
+    });
+  }
+
   function notifications() {
     return ensureClient().then(function (sb) {
       return sb.from('notifications')
@@ -448,6 +461,7 @@
     courts: courts,
     createBooking: createBooking,
     myBookings: myBookings,
+    cancelBooking: cancelBooking,
     notifications: notifications,
     markNotificationsRead: markNotificationsRead,
     staffBoard: staffBoard,

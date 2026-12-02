@@ -132,6 +132,30 @@ check('phone validity check accepts real formats and rejects junk', () => {
   assert.equal(U.validatePhone('').empty, true);
 });
 
+console.log('cancellation window');
+
+check('an unpaid booking can be cancelled more than an hour ahead', () => {
+  const now = { date: '2026-12-02', hour: 16, minute: 0 };
+  assert.equal(U.canCancel({ booking_date: '2026-12-02', start_hour: 17, payment_status: 'unpaid' }, now), true);
+  assert.equal(U.canCancel({ booking_date: '2026-12-03', start_hour: 10, payment_status: 'unpaid' }, now), true);
+  assert.equal(U.minutesUntilStart({ booking_date: '2026-12-03', start_hour: 10 }, now), 1080);
+});
+
+check('the cutoff is exactly one hour before the start', () => {
+  const now = { date: '2026-12-02', hour: 16, minute: 0 };
+  assert.equal(U.canCancel({ booking_date: '2026-12-02', start_hour: 17, payment_status: 'unpaid' },
+    { date: '2026-12-02', hour: 16, minute: 1 }), false);
+  assert.equal(U.canCancel({ booking_date: '2026-12-02', start_hour: 17, payment_status: 'unpaid' }, now), true);
+  assert.equal(U.canCancel({ booking_date: '2026-12-02', start_hour: 16, payment_status: 'unpaid' }, now), false);
+});
+
+check('paid or past bookings cannot be cancelled', () => {
+  const now = { date: '2026-12-02', hour: 10, minute: 30 };
+  assert.equal(U.canCancel({ booking_date: '2026-12-05', start_hour: 20, payment_status: 'paid' }, now), false);
+  assert.equal(U.canCancel({ booking_date: '2026-12-01', start_hour: 20, payment_status: 'unpaid' }, now), false);
+  assert.equal(U.canCancel(null, now), false);
+});
+
 check('html escaping neutralises markup', () => {
   assert.equal(U.escapeHtml('<img src=x onerror="a">'), '&lt;img src=x onerror=&quot;a&quot;&gt;');
 });

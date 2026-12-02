@@ -930,6 +930,7 @@
       if (showPast) return '';
       return '<div class="empty"><strong>' + esc(t('account.none')) + '</strong>' + esc(t('account.noneSub')) + '</div>';
     }
+    var cancelable = !showPast && list.some(function (b) { return U.canCancel(b); });
     return '<div class="list">' + list.map(function (b) {
       var court = courtLabel(b.court_id);
       return '<div class="list-item">' +
@@ -944,9 +945,17 @@
             '<span class="badge badge-ghost">' + esc(b.reference) + '</span>' +
             '<span class="badge badge-ghost">' + esc(b.payment_method === 'cliq' ? t('payment.cliq') : t('payment.cash')) + '</span>' +
           '</div>' +
+          (!showPast && U.canCancel(b)
+            ? '<button type="button" class="btn btn-danger btn-sm" style="margin-top:10px" data-action="cancel-booking" data-id="' +
+              esc(b.id) + '" data-ref="' + esc(b.reference) + '">' + esc(t('account.cancel')) + '</button>'
+            : '') +
+          (!showPast && b.payment_status === 'unpaid' && !U.canCancel(b)
+            ? '<p class="muted small" style="margin-top:8px">' + esc(t('account.cancelTooLate')) + '</p>'
+            : '') +
         '</div>' +
       '</div>';
-    }).join('') + '</div>';
+    }).join('') + '</div>' +
+      (cancelable ? '<p class="muted small" style="margin-top:10px">' + esc(t('account.cancelHint')) + '</p>' : '');
   }
 
   function messagesList() {
@@ -1350,6 +1359,24 @@
           });
           render();
         }).catch(function (err) { toast(B.friendlyError(err), 'error'); });
+        return;
+      }
+
+      if (action === 'cancel-booking') {
+        var bookingId = trigger.getAttribute('data-id');
+        var reference = trigger.getAttribute('data-ref') || '';
+        if (!bookingId) return;
+        if (!window.confirm(t('account.cancelConfirm', { ref: reference }))) return;
+        B.cancelBooking(bookingId).then(function () {
+          toast(t('account.cancelled'), 'ok');
+          state.bookings = null;
+          state.boards = {};
+          loadAccount();
+        }).catch(function (err) {
+          toast(B.friendlyError(err), 'error');
+          state.bookings = null;
+          loadAccount();
+        });
         return;
       }
 

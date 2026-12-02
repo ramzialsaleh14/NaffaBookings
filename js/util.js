@@ -65,6 +65,24 @@
 
   function todayISO() { return nowInAmman().date; }
 
+  /* ---------- Cancellation window ---------- */
+
+  var CANCEL_LEAD_MINUTES = 60;
+
+  /* Whole minutes from the Amman wall clock "now" until the booking starts;
+     negative once it has begun. */
+  function minutesUntilStart(booking, now) {
+    var n = now || nowInAmman();
+    var days = Math.round((utcDateFromISO(booking.booking_date) - utcDateFromISO(n.date)) / 86400000);
+    return days * 1440 + Number(booking.start_hour) * 60 - (n.hour * 60 + n.minute);
+  }
+
+  /* A customer may release an unpaid booking until an hour before it starts. */
+  function canCancel(booking, now) {
+    if (!booking || booking.payment_status !== 'unpaid') return false;
+    return minutesUntilStart(booking, now) >= CANCEL_LEAD_MINUTES;
+  }
+
   function utcDateFromISO(iso) {
     var p = parseISO(iso);
     if (!p) return new Date(NaN);
@@ -256,6 +274,8 @@
     dayOfWeek: dayOfWeek,
     nowInAmman: nowInAmman,
     todayISO: todayISO,
+    minutesUntilStart: minutesUntilStart,
+    canCancel: canCancel,
     formatDateLong: formatDateLong,
     formatDateShort: formatDateShort,
     weekdayShort: weekdayShort,

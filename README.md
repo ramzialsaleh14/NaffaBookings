@@ -103,6 +103,23 @@ to `staff.html`.
 `My bookings` lists upcoming and past reservations and any message from staff
 (for example a cancellation), with unread ones highlighted.
 
+### Cancelling a booking
+
+A customer can release their own **unpaid** booking from *My bookings* until one
+hour before it starts; the hour goes back on sale immediately. The rule is
+enforced in `customer_cancel_booking` as well as on screen, because the browser
+clock and a stale page cannot be trusted:
+
+| Situation | Result |
+|---|---|
+| Unpaid, starts in ≥ 1 hour | Cancel button; the row is deleted |
+| Unpaid, starts in < 1 hour | No button, note reads *"call reception"* |
+| Paid | No button — refunds are a reception decision |
+| Someone else's booking | `not_your_booking` |
+
+Staff continue to delete unpaid bookings from the board without the time limit,
+and the free hour shows up on both sides as soon as the row is gone.
+
 ## What staff see
 
 1. **Staff sign in** — username + password, no Register button. Accounts are

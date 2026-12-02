@@ -756,6 +756,49 @@ end
 $$;
 
 -- ---------------------------------------------------------------------------
+-- RPC: a customer cancels their own unpaid booking, up to one hour before it
+-- starts. Paid bookings stay put: the money changed hands, so reception deals
+-- with refunds by hand.
+-- ---------------------------------------------------------------------------
+
+create or replace function public.customer_cancel_booking(p_booking uuid)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare
+  v_row public.bookings;
+  v_start timestamp;
+begin
+  if auth.uid() is null then
+    raise exception 'not_signed_in' using errcode = '42501';
+  end if;
+
+  select * into v_row from public.bookings where id = p_booking;
+  if v_row.id is null then
+    raise exception 'booking_not_found' using errcode = 'P0002';
+  end if;
+  if v_row.user_id is distinct from auth.uid() then
+    raise exception 'not_your_booking' using errcode = '42501';
+  end if;
+  if v_row.payment_status <> 'unpaid' then
+    raise exception 'booking_paid' using errcode = '42501';
+  end if;
+
+  v_start := v_row.booking_date + make_interval(hours => v_row.start_hour);
+  if v_start < (now() at time zone 'Asia/Amman') + interval '1 hour' then
+    raise exception 'too_late_to_cancel' using errcode = '22023';
+  end if;
+
+  delete from public.bookings where id = p_booking;
+
+  return jsonb_build_object('ok', true, 'reference', v_row.reference);
+end
+$$;
+
+-- ---------------------------------------------------------------------------
 -- RPC: staff edit the academy details, hours and price of night hours
 -- ---------------------------------------------------------------------------
 
@@ -935,6 +978,7 @@ grant execute on function public.staff_board(date)                  to authentic
 grant execute on function public.staff_create_booking(date, text, uuid, int, int, text) to authenticated;
 grant execute on function public.staff_set_payment(uuid, text)      to authenticated;
 grant execute on function public.staff_delete_booking(uuid)         to authenticated;
+grant execute on function public.customer_cancel_booking(uuid)      to authenticated;
 grant execute on function public.mark_notifications_read()          to authenticated;
 
 grant execute on function public.staff_update_settings(text, text, text, text, int, int, int, boolean, double precision, double precision) to authenticated;
