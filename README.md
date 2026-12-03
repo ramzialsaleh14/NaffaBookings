@@ -95,7 +95,7 @@ to `staff.html`.
 | Step | Screen |
 | --- | --- |
 | 1 | Home: three courts with today's free-hour counts |
-| 2 | **Book a court** — today and the next **2 days only** (also enforced by the database). Two modes: *Any court* (default) asks for the hours first, then offers the courts free for the whole range; *Pick a court* lists each court's free hours. Booked and already-started hours are never offered |
+| 2 | **Book a court** — today and the next **2 days only** (also enforced by the database). Two modes: *Any court* (default) asks for the hours first, then offers the courts free for the whole range; *Pick a court* lists each court's free hours. Booked and already-started hours are never offered. A signed-in customer may hold **2 hours per day** across all courts, and the page shows how many are left |
 | 3 | Tap a start hour, then an end hour; the sticky bar shows court, time, hours, the day/night rate split and the total |
 | 4 | **Continue** → login gate (four fields to register: name, email, phone, password) |
 | 5 | **Payment** — cash at the academy or CliQ transfer (no online card processing) |
@@ -209,7 +209,7 @@ policy on `bookings`; the only ways in are:
 
 | RPC | Who | What it enforces |
 | --- | --- | --- |
-| `create_booking` | signed-in customer | hours inside opening times, not in the past, real court, own account, price from the court |
+| `create_booking` | signed-in customer | hours inside opening times, not in the past, real court, own account, at most 2 hours per day, price from the court |
 | `staff_board` | staff | returns names and payment state for a date |
 | `staff_create_booking` | staff | manual booking, paid at the desk, tagged `manual` |
 | `staff_set_payment` | staff | paid ⇄ unpaid |
@@ -233,6 +233,12 @@ disagree with what the customer was shown.
 **Booking window.** `create_booking` refuses any date after today + 2
 (`booking_window_days()`), so the rule holds even if someone calls the API
 directly. Staff bookings are not limited.
+
+**Daily limit.** `create_booking` also refuses a booking that would put the same
+account above `daily_booking_limit()` hours on one day, counted across all
+courts and including unpaid bookings. The profile row is locked while the total
+is checked, so two simultaneous requests cannot slip past it. Customers see the
+same cap while picking hours; staff manual bookings are exempt.
 
 **Payment.** Cash and CliQ are settled at the academy, so every booking is
 created `unpaid`. Staff mark it paid at the desk, and can put it back to unpaid

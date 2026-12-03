@@ -16,6 +16,7 @@
 -- Double booking is blocked by the database itself: the exclusion constraint
 -- `bookings_no_overlap` makes two overlapping rows for the same court and day
 -- physically impossible, even if two customers press Confirm at the same time.
+-- `create_booking` also caps a customer at daily_booking_limit() hours per day.
 -- ===========================================================================
 
 create schema if not exists extensions;
@@ -338,6 +339,14 @@ create policy "notifications: update own" on public.notifications
 revoke update on public.notifications from authenticated;
 grant  update (read_at) on public.notifications to authenticated;
 
+-- A customer may hold at most this many booked hours on one day. Staff are
+-- exempt; the customer booking rules are enforced in create_booking().
+create or replace function public.daily_booking_limit()
+returns int
+language sql
+immutable
+as $$ select 2 $$;
+
 -- ---------------------------------------------------------------------------
 -- RPC: the public day board (courts + occupied hours, no names)
 -- ---------------------------------------------------------------------------
@@ -366,7 +375,8 @@ begin
         'open_hour', open_hour,
         'close_hour', close_hour,
         'night_from_hour', night_from_hour,
-        'require_verification', require_verification
+        'require_verification', require_verification,
+        'daily_limit_hours', public.daily_booking_limit()
       )
       from public.academy_settings where id = 1
     ),
@@ -392,6 +402,16 @@ begin
         ) order by b.start_hour
       )
       from public.bookings b where b.booking_date = p_date
+    ), '[]'::jsonb),
+    'my_booked', coalesce((
+      select jsonb_agg(
+        jsonb_build_object(
+          'start_hour', b.start_hour,
+          'end_hour', b.end_hour
+        ) order by b.start_hour
+      )
+      from public.bookings b
+      where b.booking_date = p_date and b.user_id = auth.uid()
     ), '[]'::jsonb)
   ) into result;
 
@@ -455,6 +475,7 @@ declare
   v_court    public.courts;
   v_total    numeric(10,2);
   v_phone    text;
+  v_day_hours int;
   v_row      public.bookings;
 begin
   if auth.uid() is null then
@@ -486,6 +507,20 @@ begin
   if p_date = (now() at time zone 'Asia/Amman')::date
      and p_start <= extract(hour from (now() at time zone 'Asia/Amman'))::int then
     raise exception 'slot_in_past' using errcode = '22023';
+  end if;
+
+  /* A customer may hold at most daily_booking_limit() hours per day, across
+     all courts. Locking the profile row makes two simultaneous requests from
+     the same account take turns, so they cannot both pass this check. */
+  perform 1 from public.profiles p where p.id = auth.uid() for update;
+
+  select coalesce(sum(b.end_hour - b.start_hour), 0)
+    into v_day_hours
+    from public.bookings b
+   where b.user_id = auth.uid() and b.booking_date = p_date;
+
+  if v_day_hours + (p_end - p_start) > public.daily_booking_limit() then
+    raise exception 'daily_limit' using errcode = '22023';
   end if;
 
   if p_method not in ('cash', 'cliq') then
@@ -1013,6 +1048,7 @@ grant execute on function public.staff_update_courts(jsonb)         to authentic
 -- Internal helpers: only the SECURITY DEFINER functions above call them.
 revoke execute on function public.court_total(uuid, int, int) from public;
 revoke execute on function public.booking_window_days() from public;
+revoke execute on function public.daily_booking_limit() from public;
 
 revoke execute on function public.is_staff() from anon;
 grant  execute on function public.is_staff() to authenticated;

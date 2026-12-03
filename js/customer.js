@@ -176,6 +176,24 @@
     return Math.max(0, s.close_hour - s.open_hour);
   }
 
+  function dailyLimitHours(date) {
+    var limit = Number(settingsFor(date).daily_limit_hours);
+    return limit > 0 ? limit : 2;
+  }
+
+  /* Hours this account already holds on the date, from the day board. */
+  function hoursBookedByMe(date) {
+    var board = boardFor(date);
+    if (!board) return 0;
+    return (board.my_booked || []).reduce(function (sum, row) {
+      return sum + Math.max(0, Number(row.end_hour) - Number(row.start_hour));
+    }, 0);
+  }
+
+  function hoursLeftForDay(date) {
+    return Math.max(0, dailyLimitHours(date) - hoursBookedByMe(date));
+  }
+
   function toast(message, kind) {
     var root = document.getElementById('toastRoot');
     if (!root) return;
@@ -507,6 +525,13 @@
 
     state.courts = board.courts || state.courts;
 
+    if (state.session) {
+      head += '<p class="hour-hint" style="margin:-6px 0 18px">' + esc(t('book.dailyHint', {
+        hours: dailyLimitHours(state.date),
+        left: hoursLeftForDay(state.date)
+      })) + '</p>';
+    }
+
     var mode = state.bookMode === 'court' ? 'court' : 'any';
     var modeTabs = '<div class="tabs book-mode" role="tablist">' +
       modeTab('any', 'book.modeAny', mode) +
@@ -539,6 +564,7 @@
   }
 
   function anyStartHours(date) {
+    if (hoursLeftForDay(date) < 1) return [];
     var s = settingsFor(date);
     var out = [];
     for (var h = s.open_hour; h < s.close_hour; h += 1) {
@@ -551,8 +577,9 @@
      a longer range can never free up a court that a shorter one lost. */
   function anyEndHours(date, start) {
     var s = settingsFor(date);
+    var maxEnd = Math.min(s.close_hour, start + hoursLeftForDay(date));
     var out = [];
-    for (var end = start + 1; end <= s.close_hour; end += 1) {
+    for (var end = start + 1; end <= maxEnd; end += 1) {
       if (!courtsFreeFor(date, start, end).length) break;
       out.push(end);
     }
@@ -575,17 +602,20 @@
   function anyCourtPanel(board) {
     var range = state.anySel;
     var starts = anyStartHours(state.date);
+    var left = hoursLeftForDay(state.date);
 
-    var startChips = starts.length
-      ? '<div class="hour-grid">' + starts.map(function (h) {
-          var on = range && h === range.start;
-          return '<button type="button" class="hour-chip' + (on ? ' is-selected is-edge' : '') + '"' +
-            ' data-action="any-start" data-hour="' + h + '">' + esc(U.hourLabel(h)) + '</button>';
-        }).join('') + '</div>'
-      : '<p class="hour-empty">' + esc(t('book.noneFree')) + '</p>';
+    var startChips = left < 1
+      ? '<p class="hour-empty">' + esc(t('book.dailyLimitReached', { hours: dailyLimitHours(state.date) })) + '</p>'
+      : starts.length
+        ? '<div class="hour-grid">' + starts.map(function (h) {
+            var on = range && h === range.start;
+            return '<button type="button" class="hour-chip' + (on ? ' is-selected is-edge' : '') + '"' +
+              ' data-action="any-start" data-hour="' + h + '">' + esc(U.hourLabel(h)) + '</button>';
+          }).join('') + '</div>'
+        : '<p class="hour-empty">' + esc(t('book.noneFree')) + '</p>';
 
     var tail = '';
-    if (range) {
+    if (range && left > 0) {
       var ends = anyEndHours(state.date, range.start);
       tail += '<p class="pick-label">' + esc(t('book.pickEnd')) + '</p>' + (ends.length
         ? '<div class="hour-grid">' + ends.map(function (h) {
@@ -625,7 +655,9 @@
     var digits = String(court.name || '').replace(/\D/g, '') || '';
 
     var chips = '';
-    if (open) {
+    if (open && hoursLeftForDay(state.date) < 1) {
+      chips = '<p class="hour-empty">' + esc(t('book.dailyLimitReached', { hours: dailyLimitHours(state.date) })) + '</p>';
+    } else if (open) {
       var hours = free;
       chips = hours.length
         ? '<div class="hour-grid">' + hours.map(function (h) {
@@ -1131,25 +1163,58 @@
     state.authNotice = '';
   }
 
+  /* Rebuilds the selection's day board after sign-in so the daily limit is
+     checked against this account's own hours before the payment screen. */
+  function resumePendingPayment(pending) {
+    var date = pending.date || state.date;
+    state.date = date;
+    return B.dayBoard(date).then(function (board) {
+      if (board) {
+        state.boards[date] = board;
+        state.courts = board.courts || state.courts;
+      }
+      if (pending.end - pending.start > hoursLeftForDay(date)) {
+        toast(t('book.dailyLimitReached', { hours: dailyLimitHours(date) }), 'error');
+        state.sel = null;
+        state.anySel = null;
+        state.payment = null;
+        go('#/book');
+        return;
+      }
+      state.payment = {
+        courtId: pending.courtId,
+        start: pending.start,
+        end: pending.end,
+        method: 'cash',
+        date: date
+      };
+      go('#/payment');
+    }).catch(function () {
+      /* The database still enforces the limit, so a failed refresh must not
+         block a legitimate booking. */
+      state.payment = {
+        courtId: pending.courtId,
+        start: pending.start,
+        end: pending.end,
+        method: 'cash',
+        date: date
+      };
+      go('#/payment');
+    });
+  }
+
   function afterSignIn() {
     stopResendTicker();
     return refreshAuth().then(function () {
       state.verifyEmail = '';
+      state.boards = {};
       if (state.bookings !== null) { state.bookings = null; state.notes = null; }
       if (state.pending) {
         var pending = state.pending;
         state.pending = null;
-        state.payment = {
-          courtId: pending.courtId,
-          start: pending.start,
-          end: pending.end,
-          method: 'cash',
-          date: pending.date || state.date
-        };
-        go('#/payment');
-      } else {
-        go('#/account');
+        return resumePendingPayment(pending);
       }
+      go('#/account');
     });
   }
 
@@ -1322,6 +1387,10 @@
       toast(t('errors.invalidHours'), 'error');
       return;
     }
+    if (detail.hours > hoursLeftForDay(state.date)) {
+      toast(t('book.dailyLimitReached', { hours: dailyLimitHours(state.date) }), 'error');
+      return;
+    }
     if (!state.session) {
       state.pending = { courtId: detail.court.id, start: detail.start, end: detail.end, date: state.date };
       go('#/auth/login');
@@ -1373,7 +1442,8 @@
     }).catch(function (err) {
       state.busy = false;
       toast(B.friendlyError(err), 'error');
-      if (String(err && err.message) === 'slot_taken') {
+      var message = String(err && err.message);
+      if (message === 'slot_taken' || message === 'daily_limit') {
         invalidateBoard(payment.date);
         state.date = payment.date;
         state.payment = null;
@@ -1634,6 +1704,11 @@
 
   function pickHour(courtId, hour) {
     var sel = state.sel;
+    var left = hoursLeftForDay(state.date);
+    if (left < 1) {
+      toast(t('book.dailyLimitReached', { hours: dailyLimitHours(state.date) }), 'error');
+      return;
+    }
     if (!sel || sel.courtId !== courtId) {
       state.sel = { courtId: courtId, start: hour, end: hour + 1 };
       return;
@@ -1647,11 +1722,17 @@
       state.sel = { courtId: courtId, start: hour, end: hour + 1 };
       return;
     }
+
+    var maxEnd = sel.start + left;
+    var end = Math.min(hour + 1, maxEnd);
+    if (hour + 1 > maxEnd) {
+      toast(t('book.dailyLimitReached', { hours: dailyLimitHours(state.date) }), 'error');
+    }
     var free = true;
-    for (var h = sel.start; h <= hour; h += 1) {
+    for (var h = sel.start; h < end; h += 1) {
       if (!isHourFree(state.date, courtId, h)) { free = false; break; }
     }
-    if (free) state.sel = { courtId: courtId, start: sel.start, end: hour + 1 };
+    if (free) state.sel = { courtId: courtId, start: sel.start, end: end };
     else state.sel = { courtId: courtId, start: hour, end: hour + 1 };
   }
 
@@ -1706,6 +1787,7 @@
             state.profile = null;
             state.bookings = null;
             state.notes = null;
+            state.boards = {};
             render();
           }
         }).catch(function () {});

@@ -67,6 +67,7 @@
     invalid_hours: 'errors.invalidHours',
     invalid_date: 'errors.invalidDate',
     slot_in_past: 'errors.slotPast',
+    daily_limit: 'errors.dailyLimit',
     too_far_ahead: 'errors.tooFarAhead',
     invalid_name: 'errors.invalidName',
     invalid_payment_method: 'errors.invalidPayment',
