@@ -240,6 +240,7 @@
 
       'staff.signInTitle': 'Staff sign in',
       'staff.signInSub': 'Naffa Tennis Academy staff portal',
+      'staff.backToSite': 'Back to website',
       'staff.username': 'Username',
       'staff.password': 'Password',
       'staff.signIn': 'Sign in',
@@ -556,6 +557,7 @@
 
       'staff.signInTitle': 'دخول الموظفين',
       'staff.signInSub': 'بوابة موظفي أكاديمية نفاع تنس',
+      'staff.backToSite': 'رجوع إلى موقع العملاء',
       'staff.username': 'اسم المستخدم',
       'staff.password': 'كلمة المرور',
       'staff.signIn': 'تسجيل الدخول',

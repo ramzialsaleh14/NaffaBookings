@@ -165,9 +165,9 @@ hour shows up on both sides as soon as the row is gone.
 
 ## What staff see
 
-1. **Staff sign in** — username + password, no Register button. Accounts are
-   issued by the academy; `reception01` signs in as
-   `reception01@staff.naffatennis.academy`.
+1. **Staff sign in** — username + password, no Register button, and a link back
+   to the customer site. Accounts are issued by the academy; `reception01` signs
+   in as `reception01@staff.naffatennis.academy`.
 2. **Dashboard** — today at a glance: hours booked per court, unpaid count,
    money collected.
 3. **Check bookings** — one grid with every hour of all three courts for any

@@ -164,6 +164,7 @@
       ? '<div class="form-error" style="margin-bottom:16px">' + esc(state.authError) + '</div>' : '';
 
     return '<div class="staff-signin">' +
+      '<a class="back-link" href="index.html"><span class="arrow">←</span> ' + esc(t('staff.backToSite')) + '</a>' +
       '<div class="card">' +
         '<span class="brand-mark" aria-hidden="true">' +
           '<img src="assets/logo-mark.png" alt="" width="339" height="182" />' +

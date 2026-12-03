@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>أكاديمية نافا للتنس — دليل نظام حجز الملاعب</title>
+<style>
+  :root {
+    --navy: #0c1d37;
+    --green: #14ea0e;
+    --ink: #142033;
+    --muted: #5b6b80;
+    --line: #e2e8f0;
+    --bg: #f6f8fb;
+    --card: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", Tahoma, "Segoe UI Web (Arabic)", Arial, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    line-height: 1.8;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .page { max-width: 1080px; margin: 0 auto; padding: 0 28px 64px; }
+
+  .cover {
+    background: linear-gradient(135deg, var(--navy) 0%, #0a1830 55%, #102a4d 100%);
+    color: #fff;
+    border-radius: 0 0 28px 28px;
+    padding: 48px 44px 44px;
+    margin: 0 -28px 40px;
+    position: relative;
+    overflow: hidden;
+  }
+  .cover::after {
+    content: "";
+    position: absolute; left: -120px; top: -120px;
+    width: 380px; height: 380px; border-radius: 50%;
+    border: 2px solid rgba(20, 234, 14, .18);
+  }
+  .cover::before {
+    content: "";
+    position: absolute; left: 30px; bottom: -140px;
+    width: 300px; height: 300px; border-radius: 50%;
+    border: 2px solid rgba(20, 234, 14, .12);
+  }
+  .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 34px; }
+  .brand img {
+    width: 54px; height: 54px; border-radius: 13px; background: #fff; padding: 6px;
+  }
+  .brand strong { display: block; font-size: 17px; font-weight: 700; }
+  .brand span { display: block; font-size: 13px; color: #9fb0c9; margin-top: 2px; }
+  .cover h1 {
+    font-size: 42px; line-height: 1.35; margin: 0 0 14px;
+    max-width: 780px;
+  }
+  .cover p.lead {
+    font-size: 18px; line-height: 1.85; color: #c6d3e5; max-width: 720px; margin: 0 0 28px;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; position: relative; z-index: 1; }
+  .chip {
+    background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.16);
+    color: #e7eef8; padding: 7px 14px; border-radius: 999px; font-size: 13px;
+  }
+  .chip b { color: var(--green); font-weight: 700; }
+
+  section { margin: 0 0 46px; }
+  h2 {
+    font-size: 15px; font-weight: 700;
+    color: #0d7c2f; margin: 0 0 6px;
+  }
+  h2 .num {
+    color: var(--navy); font-size: 14px; margin-left: 8px;
+  }
+  .section-title {
+    font-size: 28px; line-height: 1.4; margin: 0 0 8px; color: var(--navy);
+  }
+  .section-sub { color: var(--muted); margin: 0 0 22px; max-width: 850px; }
+
+  figure {
+    margin: 0 0 26px; background: var(--card);
+    border: 1px solid var(--line); border-radius: 16px;
+    overflow: hidden; box-shadow: 0 10px 28px rgba(12, 29, 55, .07);
+    break-inside: avoid; page-break-inside: avoid;
+  }
+  figure img { display: block; width: 100%; height: auto; }
+  figcaption { padding: 16px 20px 18px; border-top: 1px solid var(--line); }
+  figcaption .cap-head {
+    display: flex; align-items: baseline; gap: 10px; margin-bottom: 3px;
+  }
+  figcaption .n {
+    font-size: 12px; font-weight: 700; color: #0d7c2f;
+  }
+  figcaption strong { font-size: 16px; color: var(--navy); }
+  figcaption p { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.75; }
+
+  .two-up { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .two-up figcaption p { font-size: 14px; }
+
+  .facts {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 8px;
+    break-inside: avoid; page-break-inside: avoid;
+  }
+  .fact {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 16px 18px;
+  }
+  .fact b { display: block; color: var(--navy); font-size: 15px; margin-bottom: 3px; }
+  .fact span { color: var(--muted); font-size: 13.5px; }
+
+  ul.clean { margin: 0 0 24px; padding-right: 22px; padding-left: 0; }
+  ul.clean li { margin-bottom: 8px; }
+  ul.clean li b { color: var(--navy); }
+
+  .note {
+    background: #eef6ff; border: 1px solid #cfe3fa; color: #23415f;
+    border-radius: 12px; padding: 12px 16px; font-size: 13.5px; margin: 0 0 26px;
+  }
+
+  footer {
+    border-top: 1px solid var(--line); margin-top: 48px; padding-top: 22px;
+    color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px 28px;
+  }
+  .print-hint { color: #93a2b5; }
+
+  .toc {
+    margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px;
+  }
+  .toc .label {
+    font-size: 12px; font-weight: 700; color: #7d8da3;
+  }
+  .toc a { color: var(--navy); text-decoration: none; font-size: 13.5px; }
+  .toc a b { color: #0d7c2f; font-weight: 700; margin-left: 4px; }
+
+  @page { size: A4; margin: 14mm 12mm; }
+  @media print {
+    body { background: #fff; }
+    .page { max-width: none; padding: 0; }
+    .cover { margin: 0 0 26px; border-radius: 18px; padding: 30px 32px 28px; }
+    .cover h1 { font-size: 32px; }
+    .cover p.lead { font-size: 15px; }
+    .section-title { font-size: 22px; }
+    figure { box-shadow: none; }
+    body { line-height: 1.65; }
+    ul.clean li { margin-bottom: 5px; }
+    ul.clean { margin-bottom: 16px; }
+    .page-break { break-before: page; page-break-before: always; }
+    footer { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="cover">
+    <div class="brand">
+      <img src="../assets/logo-mark.png" alt="أكاديمية نافا للتنس" />
+      <div>
+        <strong>أكاديمية نافا للتنس</strong>
+        <span>نظام حجز الملاعب</span>
+      </div>
+    </div>
+    <h1>حجز ملاعب التنس عبر الإنترنت للأكاديمية ومكتب الاستقبال.</h1>
+    <p class="lead">
+      موقع حجز متكامل بثنائية اللغة مع بوابة للموظفين. يحجز اللاعبون ملاعب التنس في
+      خطوات قليلة، ويُدير الاستقبال يوم العمل كاملاً من لوحة واحدة مباشرة.
+    </p>
+    <div class="chips">
+      <span class="chip"><b>3</b> ملاعب</span>
+      <span class="chip">العربية <b>+</b> الإنجليزية</span>
+      <span class="chip">نقداً أو <b>كليك</b></span>
+      <span class="chip">توفّر مباشر</span>
+      <span class="chip">بلا حجوزات مزدوجة</span>
+    </div>
+  </header>
+
+  <section>
+    <h2>ما هو النظام</h2>
+    <p class="section-title">نظام واحد، جهتان</p>
+    <p class="section-sub">
+      يتيح موقع العملاء للاعبين رؤية الساعات المتاحة وحجزها بأنفسهم، وتمنح بوابة
+      الموظفين الأكاديمية رؤية مباشرة لكل ملعب وكل ساعة، مع إضافة حجوزات يدوية
+      للزيارات المباشرة والمكالمات الهاتفية. الجهتان تعملان على البيانات نفسها،
+      فيظهر الحجز الذي يُسجَّل في الاستقبال على الموقع فوراً، والعكس صحيح.
+    </p>
+    <div class="facts">
+      <div class="fact"><b>موقع العملاء</b><span>تصفّح، احجز، ادفع في الأكاديمية، وأدر حجوزاتك.</span></div>
+      <div class="fact"><b>بوابة الموظفين</b><span>لوحة اليوم، المدفوعات، الحجوزات اليدوية، الإعدادات.</span></div>
+      <div class="fact"><b>قاعدة بيانات واحدة</b><span>كل الشاشات تعرض التوفّر نفسه في الوقت الفعلي.</span></div>
+    </div>
+    <div class="note">
+      تعرض الشاشات التالية التطبيق أثناء تشغيله مع حجوزات تجريبية. الأسماء وأرقام
+      الهواتف والحجوزات بيانات تجريبية.
+    </div>
+
+    <nav class="toc" aria-label="المحتويات">
+      <span class="label">المحتويات</span>
+      <a href="#customer"><b>01</b>تجربة العميل</a>
+      <a href="#language"><b>02</b>ثنائي اللغة</a>
+      <a href="#staff"><b>03</b>بوابة الموظفين</a>
+      <a href="#safeguards"><b>04</b>ضمانات مدمجة</a>
+      <a href="#glance"><b>05</b>نظرة سريعة</a>
+    </nav>
+  </section>
+
+  <section class="page-break" id="customer">
+    <h2><span class="num">01</span> تجربة العميل</h2>
+    <p class="section-title">من «ما المتاح؟» إلى ملعب مؤكد في أقل من دقيقة</p>
+    <p class="section-sub">
+      لا حاجة لتثبيت أي تطبيق. يعمل الموقع في أي متصفح على الهاتف أو الحاسب،
+      ولا تظهر الساعات المحجوزة أبداً كساعات متاحة.
+    </p>
+
+    <figure>
+      <img src="screenshots-ar/01-home-ar.png" alt="الصفحة الرئيسية للعملاء" />
+      <figcaption>
+        <div class="cap-head"><span class="n">01</span><strong>الرئيسية مع التوفّر المباشر</strong></div>
+        <p>ثلاثة ملاعب مع عدد الساعات المتاحة اليوم، وأوقات العمل وطرق الدفع.
+           ويتبع التصميم هوية الأكاديمية الكحلية والخضراء.</p>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="screenshots-ar/02-book-ar.png" alt="صفحة الحجز" />
+      <figcaption>
+        <div class="cap-head"><span class="n">02</span><strong>اختيار اليوم وساعة البداية</strong></div>
+        <p>يمكن الحجز لليوم واليومين التاليين. خيار «أي ملعب» يطلب الوقت أولاً ثم
+           يجد ملعباً متاحاً للمدة كاملة، بينما يعرض «اختر ملعباً» الساعات المتاحة
+           في كل ملعب.</p>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="screenshots-ar/03-select-hours-ar.png" alt="اختيار ساعة البداية والنهاية" />
+      <figcaption>
+        <div class="cap-head"><span class="n">03</span><strong>تحديد البداية ثم النهاية</strong></div>
+        <p>لا تُعرض إلا أوقات النهاية التي يغطيها ملعب واحد، فلا ينقسم الحجز بصمت
+           بين ملعبين. ويعرض الشريط الثابت الملعب والوقت وعدد الساعات وتفصيل سعر
+           النهار والليل والمجموع قبل المتابعة.</p>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="screenshots-ar/04-login-gate-ar.png" alt="تسجيل الدخول عند إتمام الحجز" />
+      <figcaption>
+        <div class="cap-head"><span class="n">04</span><strong>تسجيل الدخول عند الحجز فقط</strong></div>
+        <p>يمكن للعميل التصفّح دون حساب. وعند إتمام الحجز تُحفظ الساعات المختارة
+           أثناء تسجيل الدخول أو إنشاء حساب بالاسم والبريد والهاتف وكلمة المرور.</p>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="screenshots-ar/05-payment-ar.png" alt="اختيار طريقة الدفع" />
+      <figcaption>
+        <div class="cap-head"><span class="n">05</span><strong>نقداً أو كليك — بلا معالجة بطاقات</strong></div>
+        <p>ملخص واضح للحجز مع السعر الدقيق والمجموع. تُسوَّى الدفعة في الأكاديمية،
+           فلا يخزّن النظام أي بيانات بطاقات. ويبقى الحجز غير مدفوع حتى يؤكده
+           الاستقبال.</p>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="screenshots-ar/06-confirmed-ar.png" alt="تأكيد الحجز" />
+      <figcaption>
+        <div class="cap-head"><span class="n">06</span><strong>تأكيد الحجز مع رقم مرجعي</strong></div>
+        <p>كل حجز يحصل على رقم مرجعي قصير (مثل NTA-1043)، مع الملعب والتاريخ والوقت
+           وطريقة الدفع والمجموع وحالة «غير مدفوع» — كل ما يحتاجه الاستقبال.</p>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="screenshots-ar/07-my-bookings-ar.png" alt="حجوزاتي ورسائل الموظفين" />
+      <figcaption>
+        <div class="cap-head"><span class="n">07</span><strong>حجوزاتي ورسائل الموظفين</strong></div>
+        <p>الحجوزات القادمة والسابقة وحالة الدفع ورسائل الموظفين — مثل إلغاء مع
+           ملاحظة. ويمكن للعميل إلغاء حجزه غير المدفوع حتى ساعة قبل بدايته، وتعود
+           الساعة للبيع فوراً.</p>
+      </figcaption>
+    </figure>
+  </section>
+
+  <section class="page-break" id="language">
+    <h2><span class="num">02</span> ثنائي اللغة</h2>
+    <p class="section-title">العربية والإنجليزية، مع تخطيط يمين–يسار حقيقي</p>
+    <p class="section-sub">
+      كل شاشات العميل متاحة بالعربية. وينقلب التخطيط والتنقل وشرائح الساعات وشريط
+      التواريخ اتجاهاً — وهو ليس مجرد نص مترجم.
+    </p>
+    <div class="two-up">
+      <figure>
+        <img src="screenshots-ar/08-home-en.png" alt="الصفحة الرئيسية بالإنجليزية" />
+        <figcaption>
+          <div class="cap-head"><span class="n">08</span><strong>الرئيسية بالإنجليزية</strong></div>
+          <p>نفس النظام بالكامل، مع تبديل اتجاه الصفحة عند تغيير اللغة.</p>
+        </figcaption>
+      </figure>
+      <figure>
+        <img src="screenshots-ar/09-book-en.png" alt="صفحة الحجز بالإنجليزية" />
+        <figcaption>
+          <div class="cap-head"><span class="n">09</span><strong>الحجز بالإنجليزية</strong></div>
+          <p>قواعد الحجز والتوفّر نفسها، معروضة من اليسار إلى اليمين.</p>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="page-break" id="staff">
+    <h2><span class="num">03</span> بوابة الموظفين</h2>
+    <p class="section-title">كل ما يحتاجه الاستقبال في شاشة واحدة</p>
+    <p class="section-sub">
+      يسجّل الموظفون الدخول بحساب تصدره الأكاديمية. ولا يوجد تسجيل عام في بوابة
+      الموظفين.
+    </p>
+
+    <figure>
+      <img src="screenshots-ar/10-staff-signin-ar.png" alt="دخول الموظفين" />
+      <figcaption>
+        <div class="cap-head"><span class="n">10</span><strong>دخول الموظفين</strong></div>
+        <p>شاشة بسيطة باسم المستخدم وكلمة المرور، منفصلة عن موقع العملاء.</p>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="screenshots-ar/11-staff-dashboard-ar.png" alt="لوحة اليوم" />
+      <figcaption>
+        <div class="cap-head"><span class="n">11</span><strong>نظرة على اليوم</strong></div>
+        <p>الساعات المحجوزة لكل ملعب، وعدد الحجوزات غير المدفوعة، والمبالغ المحصّلة
+           حتى الآن — فحص الصباح السريع للاستقبال.</p>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="screenshots-ar/12-staff-board-ar.png" alt="لوحة الحجوزات اليومية" />
+      <figcaption>
+        <div class="cap-head"><span class="n">12</span><strong>متابعة الحجوزات — لوحة اليوم</strong></div>
+        <p>كل ساعة في كل ملعب لأي تاريخ. الحجوزات المدفوعة وغير المدفوعة واليدوية
+           مرمّزة بالألوان، ويعرض كل حجز اسم العميل والرقم المرجعي ورقم هاتف يمكن
+           الاتصال به بلمسة. ويمكن للموظفين تعليم الحجز مدفوعاً أو غير مدفوع، وحذف
+           الحجز غير المدفوع.</p>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="screenshots-ar/13-staff-new-booking-ar.png" alt="إضافة حجز يدوياً" />
+      <figcaption>
+        <div class="cap-head"><span class="n">13</span><strong>إضافة حجز يدوياً</strong></div>
+        <p>للزيارات المباشرة والمكالمات الهاتفية: التاريخ واسم العميل والملعب والساعات.
+           يظهر الحجز على اللوحة فوراً بوسم «يدوي»، وليس الموظفون مقيّدين بمهلة
+           اليومين الخاصة بالعملاء.</p>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="screenshots-ar/15-staff-cancel-dialog-ar.png" alt="إلغاء حجز مع ملاحظة" />
+      <figcaption>
+        <div class="cap-head"><span class="n">14</span><strong>الإلغاء مع رسالة</strong></div>
+        <p>يتطلب حذف الحجز غير المدفوع ملاحظة اختيارية. إجراء واحد يحرّر الساعات
+           ويحفظ الرسالة في «حجوزاتي» لدى العميل ويرسلها إليه بالبريد. ولا يظهر فشل
+           إرسال البريد كفشل في الإلغاء.</p>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="screenshots-ar/14-staff-settings-ar.png" alt="إعدادات الأكاديمية" />
+      <figcaption>
+        <div class="cap-head"><span class="n">15</span><strong>إعدادات الأكاديمية</strong></div>
+        <p>الاسم وهاتف التواصل واسم كليك والعنوان وأوقات العمل وساعة تشغيل إضاءة
+           الملاعب وسعر النهار والليل لكل ملعب. وتظهر التغييرات على موقع العملاء
+           فوراً.</p>
+      </figcaption>
+    </figure>
+  </section>
+
+  <section class="page-break" id="safeguards">
+    <h2><span class="num">04</span> ضمانات مدمجة</h2>
+    <p class="section-title">القواعد مطبَّقة في قاعدة البيانات، لا في الشاشة فقط</p>
+    <ul class="clean">
+      <li><b>لا حجوزات مزدوجة.</b> قيد في قاعدة البيانات يرفض أي حجز متداخل على الملعب
+          نفسه، حتى لو ضغط عميلان «تأكيد الحجز» في اللحظة ذاتها.</li>
+      <li><b>الأسعار غير قابلة للتلاعب.</b> يُحسب المجموع داخل قاعدة البيانات من أسعار
+          النهار والليل الحقيقية للملعب، فيطابق المبلغ المخزَّن ما عُرض على العميل دائماً.</li>
+      <li><b>العملاء يرون بياناتهم فقط.</b> الحجوزات والرسائل وبيانات الملف الشخصي محمية
+          بسياسات أمان الصفوف؛ وحسابات الموظفين ترى اللوحة كاملة.</li>
+      <li><b>إجراءات الموظفين موثّقة من الخادم.</b> تعليم الدفع وحذف الحجوزات وتغيير
+          الإعدادات تتطلب دور موظف — وأي عميل يستدعي الواجهة البرمجية مباشرة يُرفض طلبه.</li>
+      <li><b>توقيت عمّان الصحيح.</b> تُخزَّن التواريخ والساعات بتوقيت عمّان المحلي، فلا
+          تتغيّر الحجوزات مع التوقيت الصيفي أو هاتف في منطقة زمنية أخرى.</li>
+      <li><b>لا بيانات بطاقات في أي مكان.</b> تُسوَّى الدفعات نقداً أو عبر كليك في
+          الأكاديمية؛ ولا يتعامل النظام مع أرقام البطاقات.</li>
+    </ul>
+
+    <h2 style="margin-top:34px" id="glance"><span class="num">05</span> نظرة سريعة</h2>
+    <p class="section-title">ما الذي يستلمه المشتري</p>
+    <ul class="clean">
+      <li><b>موقع العملاء</b> — توفّر مباشر، مسار حجز، خيارا دفع، إدارة الحجوزات
+          والرسائل ذاتياً، بالعربية والإنجليزية.</li>
+      <li><b>بوابة الموظفين</b> — تسجيل الدخول، لوحة اليوم، لوحة الحجوزات الكاملة،
+          الحجوزات اليدوية، تعليم الدفع، الإلغاء مع البريد، إعدادات الأكاديمية.</li>
+      <li><b>الواجهة الخلفية والاستضافة</b> — موقع ثابت جاهز لـ Netlify، وقاعدة بيانات
+          Supabase، ومصادقة وسياسات أمان، ودالة سحابية لإرسال بريد الإلغاء.</li>
+      <li><b>الهوية والبريد</b> — ملفات الشعار والأيقونة وصورة معاينة الروابط وقالب
+          بريد تأكيد بهوية الأكاديمية.</li>
+      <li><b>التوثيق</b> — ملاحظات الإعداد والنشر وحساب الموظف وحل المشكلات في ملف
+          README للمشروع.</li>
+    </ul>
+
+    <div class="facts">
+      <div class="fact"><b>الموقع المباشر</b><span>naffatennisacademy.netlify.app</span></div>
+      <div class="fact"><b>بوابة الموظفين</b><span>/staff على النطاق نفسه</span></div>
+      <div class="fact"><b>اللغات</b><span>العربية + الإنجليزية</span></div>
+      <div class="fact"><b>الملاعب</b><span>3 ملاعب، 08:00 – 00:00</span></div>
+      <div class="fact"><b>التسعير</b><span>سعر ساعة نهاري وليلي منفصلان</span></div>
+      <div class="fact"><b>مهلة الحجز</b><span>اليوم واليومان التاليان للعملاء</span></div>
+    </div>
+  </section>
+
+  <footer>
+    <span><strong>أكاديمية نافا للتنس</strong> — دليل نظام حجز الملاعب</span>
+    <span class="print-hint">لقطات من التطبيق · بيانات تجريبية</span>
+  </footer>
+
+</div>
+</body>
+</html>

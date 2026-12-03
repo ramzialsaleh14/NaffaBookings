@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Naffa Tennis Academy — Court Booking System Overview</title>
+<style>
+  :root {
+    --navy: #0c1d37;
+    --navy-2: #15294a;
+    --green: #14ea0e;
+    --ink: #142033;
+    --muted: #5b6b80;
+    --line: #e2e8f0;
+    --bg: #f6f8fb;
+    --card: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    line-height: 1.55;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .page { max-width: 1080px; margin: 0 auto; padding: 0 28px 64px; }
+
+  /* Cover */
+  .cover {
+    background: linear-gradient(135deg, var(--navy) 0%, #0a1830 55%, #102a4d 100%);
+    color: #fff;
+    border-radius: 0 0 28px 28px;
+    padding: 48px 44px 44px;
+    margin: 0 -28px 40px;
+    position: relative;
+    overflow: hidden;
+  }
+  .cover::after {
+    content: "";
+    position: absolute; right: -120px; top: -120px;
+    width: 380px; height: 380px; border-radius: 50%;
+    border: 2px solid rgba(20, 234, 14, .18);
+  }
+  .cover::before {
+    content: "";
+    position: absolute; right: 30px; bottom: -140px;
+    width: 300px; height: 300px; border-radius: 50%;
+    border: 2px solid rgba(20, 234, 14, .12);
+  }
+  .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 34px; }
+  .brand img {
+    width: 54px; height: 54px; border-radius: 13px; background: #fff; padding: 6px;
+  }
+  .brand strong { display: block; font-size: 17px; letter-spacing: .2px; }
+  .brand span { display: block; font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: #9fb0c9; }
+  .cover h1 {
+    font-size: 44px; line-height: 1.08; margin: 0 0 14px;
+    letter-spacing: -0.8px; max-width: 760px;
+  }
+  .cover p.lead {
+    font-size: 18px; color: #c6d3e5; max-width: 720px; margin: 0 0 28px;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; position: relative; z-index: 1; }
+  .chip {
+    background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.16);
+    color: #e7eef8; padding: 7px 14px; border-radius: 999px; font-size: 13px;
+  }
+  .chip b { color: var(--green); font-weight: 700; }
+
+  /* Sections */
+  section { margin: 0 0 46px; }
+  h2 {
+    font-size: 15px; letter-spacing: .16em; text-transform: uppercase;
+    color: #0d7c2f; margin: 0 0 6px;
+  }
+  h2 .num {
+    display: inline-block; min-width: 26px; color: var(--navy); font-size: 13px;
+    letter-spacing: .04em; margin-right: 6px;
+  }
+  .section-title {
+    font-size: 28px; letter-spacing: -0.4px; margin: 0 0 6px; color: var(--navy);
+  }
+  .section-sub { color: var(--muted); margin: 0 0 22px; max-width: 820px; }
+
+  figure {
+    margin: 0 0 26px; background: var(--card);
+    border: 1px solid var(--line); border-radius: 16px;
+    overflow: hidden; box-shadow: 0 10px 28px rgba(12, 29, 55, .07);
+    break-inside: avoid; page-break-inside: avoid;
+  }
+  figure img { display: block; width: 100%; height: auto; }
+  figcaption { padding: 16px 20px 18px; border-top: 1px solid var(--line); }
+  figcaption .cap-head {
+    display: flex; align-items: baseline; gap: 10px; margin-bottom: 3px;
+  }
+  figcaption .n {
+    font-size: 12px; font-weight: 700; color: #0d7c2f; letter-spacing: .06em;
+  }
+  figcaption strong { font-size: 16px; color: var(--navy); }
+  figcaption p { margin: 0; color: var(--muted); font-size: 14.5px; }
+
+  .two-up { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .two-up figure { margin-bottom: 26px; }
+  .two-up figcaption p { font-size: 14px; }
+
+  /* At a glance */
+  .facts {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 8px;
+  }
+  .fact {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 16px 18px;
+  }
+  .fact b { display: block; color: var(--navy); font-size: 15px; margin-bottom: 3px; }
+  .fact span { color: var(--muted); font-size: 13.5px; }
+
+  ul.clean { margin: 0 0 24px; padding-left: 20px; color: var(--ink); }
+  ul.clean li { margin-bottom: 7px; }
+  ul.clean li b { color: var(--navy); }
+
+  .note {
+    background: #eef6ff; border: 1px solid #cfe3fa; color: #23415f;
+    border-radius: 12px; padding: 12px 16px; font-size: 13.5px; margin: 0 0 26px;
+  }
+
+  footer {
+    border-top: 1px solid var(--line); margin-top: 48px; padding-top: 22px;
+    color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px 28px;
+  }
+  footer a { color: var(--navy); text-decoration: none; border-bottom: 1px solid #c8d4e3; }
+  .print-hint { color: #93a2b5; }
+
+  .toc {
+    margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px;
+  }
+  .toc .label {
+    font-size: 11px; letter-spacing: .16em; text-transform: uppercase;
+    color: #7d8da3; font-weight: 700;
+  }
+  .toc a { color: var(--navy); text-decoration: none; font-size: 13.5px; }
+  .toc a b { color: #0d7c2f; font-weight: 700; margin-right: 4px; }
+
+  @page { size: A4; margin: 14mm 12mm; }
+  @media print {
+    body { background: #fff; }
+    .page { max-width: none; padding: 0; }
+    .cover { margin: 0 0 26px; border-radius: 18px; padding: 30px 32px 28px; }
+    .cover h1 { font-size: 34px; }
+    .cover p.lead { font-size: 15px; }
+    h2 { margin-top: 0; }
+    .section-title { font-size: 22px; }
+    figure { box-shadow: none; }
+    .page-break { break-before: page; page-break-before: always; }
+    footer { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="cover">
+    <div class="brand">
+      <img src="../assets/logo-mark.png" alt="Naffa Tennis Academy" />
+      <div>
+        <strong>Naffa Tennis Academy</strong>
+        <span>Court booking system</span>
+      </div>
+    </div>
+    <h1>Online court booking for the academy and its reception desk.</h1>
+    <p class="lead">
+      A complete, bilingual booking website with a staff portal. Customers reserve
+      tennis courts in a few taps; reception runs the whole day from one live board.
+    </p>
+    <div class="chips">
+      <span class="chip"><b>3</b> courts</span>
+      <span class="chip">English <b>+</b> Arabic (RTL)</span>
+      <span class="chip">Cash or <b>CliQ</b></span>
+      <span class="chip">Live availability</span>
+      <span class="chip">No double bookings</span>
+    </div>
+  </header>
+
+  <section>
+    <h2>What it is</h2>
+    <p class="section-title">One system, two sides</p>
+    <p class="section-sub">
+      The customer site lets players see what is free and book it themselves. The staff
+      portal gives the academy a live view of every court and hour, with manual bookings
+      for walk-ins and phone calls. Both use the same data, so a booking made at the desk
+      appears online immediately, and the other way round.
+    </p>
+    <div class="facts">
+      <div class="fact"><b>Customer website</b><span>Browse, book, pay at the academy, manage bookings.</span></div>
+      <div class="fact"><b>Staff portal</b><span>Today's board, payments, manual bookings, settings.</span></div>
+      <div class="fact"><b>One live database</b><span>Every screen reflects the same availability in real time.</span></div>
+    </div>
+    <div class="note">
+      The screens below show the application running with sample bookings. Names,
+      phone numbers and bookings are demonstration data.
+    </div>
+
+    <nav class="toc" aria-label="Contents">
+      <span class="label">Inside</span>
+      <a href="#customer"><b>01</b>Customer experience</a>
+      <a href="#language"><b>02</b>Bilingual by design</a>
+      <a href="#staff"><b>03</b>Staff portal</a>
+      <a href="#safeguards"><b>04</b>Built-in safeguards</a>
+      <a href="#glance"><b>05</b>At a glance</a>
+    </nav>
+  </section>
+
+  <section class="page-break" id="customer">
+    <h2><span class="num">01</span> Customer experience</h2>
+    <p class="section-title">From “what's free?” to a confirmed court in under a minute</p>
+    <p class="section-sub">
+      No app to install. The site works in any browser on a phone or desktop, and the
+      hours that are already taken are never shown as available.
+    </p>
+
+    <figure>
+      <img src="screenshots/01-customer-home.png" alt="Customer home page" />
+      <figcaption>
+        <div class="cap-head"><span class="n">01</span><strong>Home with live availability</strong></div>
+        <p>Three courts with today's free-hour counts, opening hours and payment options.
+           The design follows the academy's navy and green brand.</p>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="screenshots/02-customer-book.png" alt="Booking page" />
+      <figcaption>
+        <div class="cap-head"><span class="n">02</span><strong>Choose a day and a start time</strong></div>
+        <p>Customers can book today and the next two days. “Any court” asks for the time
+           first and finds a court free for the whole range; “Pick a court” shows each
+           court's free hours.</p>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="screenshots/03-customer-select-hours.png" alt="Selecting start and finish hours" />
+      <figcaption>
+        <div class="cap-head"><span class="n">03</span><strong>Pick the start, then the finish</strong></div>
+        <p>Only end times that a single court can cover are offered, so a booking never
+           quietly splits across courts. The sticky bar shows court, time, hours, the
+           day/night rate split and the total before continuing.</p>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="screenshots/04-customer-login-gate.png" alt="Sign-in gate at checkout" />
+      <figcaption>
+        <div class="cap-head"><span class="n">04</span><strong>Sign in only when ready to book</strong></div>
+        <p>The customer can browse without an account. At checkout, the selected hours
+           are held while they log in or register with name, email, phone and password.</p>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="screenshots/05-customer-payment.png" alt="Payment method screen" />
+      <figcaption>
+        <div class="cap-head"><span class="n">05</span><strong>Cash or CliQ — no card processing</strong></div>
+        <p>A clear booking summary with the exact rate and total. Payment is settled at
+           the academy, so the system never stores card data. The booking stays unpaid
+           until reception confirms it.</p>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="screenshots/06-customer-confirmed.png" alt="Booking confirmation" />
+      <figcaption>
+        <div class="cap-head"><span class="n">06</span><strong>Confirmation with a reference</strong></div>
+        <p>Every booking gets a short reference (for example NTA-1043), plus court, date,
+           time, payment method, total and unpaid status — everything needed at the desk.</p>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="screenshots/07-customer-my-bookings.png" alt="My bookings and messages" />
+      <figcaption>
+        <div class="cap-head"><span class="n">07</span><strong>My bookings and staff messages</strong></div>
+        <p>Upcoming and past reservations, payment status, and messages from staff —
+           such as a cancellation with a note. Customers can release their own unpaid
+           booking up to one hour before it starts; the hour goes back on sale immediately.</p>
+      </figcaption>
+    </figure>
+  </section>
+
+  <section class="page-break" id="language">
+    <h2><span class="num">02</span> Bilingual by design</h2>
+    <p class="section-title">English and Arabic, with a true right-to-left layout</p>
+    <p class="section-sub">
+      Every customer screen is available in Arabic. The layout, navigation, hour chips
+      and date strip flip direction — it is not just translated text.
+    </p>
+    <div class="two-up">
+      <figure>
+        <img src="screenshots/08-customer-home-arabic.png" alt="Arabic home page" />
+        <figcaption>
+          <div class="cap-head"><span class="n">08</span><strong>Arabic home</strong></div>
+          <p>Full RTL layout, Arabic court names and localised dates and prices.</p>
+        </figcaption>
+      </figure>
+      <figure>
+        <img src="screenshots/09-customer-book-arabic.png" alt="Arabic booking page" />
+        <figcaption>
+          <div class="cap-head"><span class="n">09</span><strong>Arabic booking</strong></div>
+          <p>The same booking rules and availability, presented right to left.</p>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="page-break" id="staff">
+    <h2><span class="num">03</span> Staff portal</h2>
+    <p class="section-title">Everything reception needs, on one screen</p>
+    <p class="section-sub">
+      Staff sign in with an account issued by the academy. There is no public
+      registration on the staff side.
+    </p>
+
+    <figure>
+      <img src="screenshots/10-staff-signin.png" alt="Staff sign-in" />
+      <figcaption>
+        <div class="cap-head"><span class="n">10</span><strong>Staff sign-in</strong></div>
+        <p>A simple username and password screen, separate from the customer site.</p>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="screenshots/11-staff-dashboard.png" alt="Staff dashboard" />
+      <figcaption>
+        <div class="cap-head"><span class="n">11</span><strong>Today at a glance</strong></div>
+        <p>Hours booked per court, the number of unpaid bookings and the money collected
+           so far today — the quick morning check for reception.</p>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="screenshots/12-staff-board.png" alt="Daily bookings board" />
+      <figcaption>
+        <div class="cap-head"><span class="n">12</span><strong>Check bookings — the daily board</strong></div>
+        <p>Every hour of every court for any date. Paid, unpaid and manual bookings are
+           colour-coded; each shows the customer's name, reference and a tap-to-call phone
+           number. Staff can mark paid or unpaid, and delete an unpaid booking.</p>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="screenshots/13-staff-new-booking.png" alt="Add a manual booking" />
+      <figcaption>
+        <div class="cap-head"><span class="n">13</span><strong>Add booking manually</strong></div>
+        <p>For walk-ins and phone calls: date, customer name, court and hours. The booking
+           appears on the board instantly and is tagged “Manual”. Staff are not limited to
+           the customer's two-day booking window.</p>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="screenshots/15-staff-cancel-dialog.png" alt="Cancel booking with a note" />
+      <figcaption>
+        <div class="cap-head"><span class="n">14</span><strong>Cancel with a message</strong></div>
+        <p>Deleting an unpaid booking asks for an optional note. One action frees the
+           hours, stores the message in the customer's “My bookings” and emails it to them.
+           A mail failure never shows as a failed cancellation.</p>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="screenshots/14-staff-settings.png" alt="Academy settings" />
+      <figcaption>
+        <div class="cap-head"><span class="n">15</span><strong>Academy settings</strong></div>
+        <p>Name, contact phone, CliQ name, address, opening hours, when the court lights
+           come on, and the day and night price of every court. Changes appear on the
+           customer site immediately.</p>
+      </figcaption>
+    </figure>
+  </section>
+
+  <section class="page-break" id="safeguards">
+    <h2><span class="num">04</span> Built-in safeguards</h2>
+    <p class="section-title">The rules are enforced by the database, not just the screen</p>
+    <ul class="clean">
+      <li><b>No double bookings.</b> A database constraint rejects any overlapping booking
+          on the same court, even if two customers press “Confirm” at the same instant.</li>
+      <li><b>Prices cannot be tampered with.</b> The total is calculated inside the database
+          from the court's real day/night rates, so the stored amount always matches what
+          the customer was shown.</li>
+      <li><b>Customers see only their own data.</b> Bookings, messages and profile details
+          are protected by row-level security; staff accounts see the full board.</li>
+      <li><b>Staff actions are verified server-side.</b> Marking payments, deleting bookings
+          and changing settings require a staff role — a customer calling the API directly
+          is refused.</li>
+      <li><b>Correct Jordan time.</b> Dates and hours are stored as Amman wall-clock time,
+          so bookings do not shift with daylight saving or a phone in another time zone.</li>
+      <li><b>No card data anywhere.</b> Cash and CliQ are settled at the academy; the system
+          never handles card numbers.</li>
+    </ul>
+
+    <h2 style="margin-top:34px" id="glance"><span class="num">05</span> At a glance</h2>
+    <p class="section-title">What the buyer receives</p>
+    <ul class="clean">
+      <li><b>Customer website</b> — live availability, booking flow, payments choice,
+          self-service bookings and messages, English and Arabic.</li>
+      <li><b>Staff portal</b> — sign-in, daily dashboard, full booking board, manual
+          bookings, payment marking, cancellations with email, academy settings.</li>
+      <li><b>Backend &amp; hosting</b> — static site ready for Netlify, Supabase database,
+          authentication and security policies, serverless cancellation-email function.</li>
+      <li><b>Brand &amp; email</b> — logo assets, favicon, link-preview image and a branded
+          confirmation email template.</li>
+      <li><b>Documentation</b> — setup, deployment, staff account and troubleshooting
+          notes in the project README.</li>
+    </ul>
+
+    <div class="facts">
+      <div class="fact"><b>Live site</b><span>naffatennisacademy.netlify.app</span></div>
+      <div class="fact"><b>Staff portal</b><span>/staff on the same domain</span></div>
+      <div class="fact"><b>Languages</b><span>English + Arabic (RTL)</span></div>
+      <div class="fact"><b>Courts</b><span>3 courts, 08:00 – 00:00</span></div>
+      <div class="fact"><b>Pricing</b><span>Separate day and night hourly rates</span></div>
+      <div class="fact"><b>Booking window</b><span>Today + next 2 days for customers</span></div>
+    </div>
+  </section>
+
+  <footer>
+    <span><strong>Naffa Tennis Academy</strong> — Court booking system overview</span>
+    <span class="print-hint">Screens captured from the application · Sample data</span>
+  </footer>
+
+</div>
+</body>
+</html>
