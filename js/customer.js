@@ -93,6 +93,13 @@
     };
   }
 
+  /* Opening hours come from the academy settings (Staff → Settings), never from
+     a literal, so a change there shows up here on the next load. */
+  function hoursRange(date) {
+    var s = settingsFor(date);
+    return U.hourLabel(s.open_hour) + ' – ' + U.hourLabel(s.close_hour);
+  }
+
   function academyInfo() {
     var s = settingsFor(state.date);
     return {
@@ -370,6 +377,10 @@
   function viewHome() {
     var board = boardFor(today);
     var langNow = lang();
+    var factsCourts = board && board.courts && board.courts.length
+      ? t('home.factCourtsCount', { n: board.courts.length })
+      : t('home.factCourts');
+    var factsHours = board ? hoursRange(today) : t('home.factHours');
 
     var courtsHtml;
     if (!board) {
@@ -403,14 +414,14 @@
             '<a class="btn btn-quiet btn-lg" href="#/account">' + esc(t('home.ctaSecondary')) + '</a>' +
           '</div>' +
           '<ul class="hero-facts">' +
-            '<li>' + esc(t('home.factCourts')) + '</li>' +
-            '<li>' + esc(t('home.factHours')) + '</li>' +
+            '<li>' + esc(factsCourts) + '</li>' +
+            '<li>' + esc(factsHours) + '</li>' +
             '<li>' + esc(t('home.factPay')) + '</li>' +
           '</ul>' +
         '</div>' +
         '<div class="hero-art" aria-hidden="true">' + heroArt() +
           '<div class="float-card"><span>' + esc(t('common.today')) + '</span><strong>' +
-            esc(t('home.factCourts') + ' · ' + t('home.factHours')) + '</strong></div>' +
+            esc(factsCourts + ' · ' + factsHours) + '</strong></div>' +
         '</div>' +
       '</section>' +
 
