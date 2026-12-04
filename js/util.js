@@ -65,6 +65,43 @@
 
   function todayISO() { return nowInAmman().date; }
 
+  /* ---------- Memberships ---------- */
+
+  var MEMBERSHIP_SOON_DAYS = 7;
+
+  /* Whole days from one ISO date to another (negative when `to` is earlier). */
+  function daysBetween(fromISO, toISO) {
+    var a = utcDateFromISO(fromISO);
+    var b = utcDateFromISO(toISO);
+    if (isNaN(a.getTime()) || isNaN(b.getTime())) return 0;
+    return Math.round((b - a) / 86400000);
+  }
+
+  /* Where a membership stands on `today`:
+       upcoming  the period has not started yet
+       active    running, with more than MEMBERSHIP_SOON_DAYS days left
+       expiring  running, and ending within MEMBERSHIP_SOON_DAYS days
+       expired   the last day has passed
+     `daysLeft` is the number of whole days left (0 on the last day). */
+  function membershipState(membership, today) {
+    if (!membership || !membership.starts_on || !membership.ends_on) {
+      return { state: 'expired', daysLeft: 0, startsIn: 0 };
+    }
+    var t = today || todayISO();
+    if (String(membership.starts_on) > t) {
+      return { state: 'upcoming', daysLeft: 0, startsIn: daysBetween(t, membership.starts_on) };
+    }
+    if (String(membership.ends_on) < t) {
+      return { state: 'expired', daysLeft: 0, startsIn: 0 };
+    }
+    var left = daysBetween(t, membership.ends_on);
+    return {
+      state: left <= MEMBERSHIP_SOON_DAYS ? 'expiring' : 'active',
+      daysLeft: left,
+      startsIn: 0
+    };
+  }
+
   /* ---------- Cancellation window ---------- */
 
   var CANCEL_LEAD_MINUTES = 60;
@@ -286,6 +323,9 @@
     dayOfWeek: dayOfWeek,
     nowInAmman: nowInAmman,
     todayISO: todayISO,
+    MEMBERSHIP_SOON_DAYS: MEMBERSHIP_SOON_DAYS,
+    daysBetween: daysBetween,
+    membershipState: membershipState,
     minutesUntilStart: minutesUntilStart,
     canCancel: canCancel,
     courtsFreeForRange: courtsFreeForRange,

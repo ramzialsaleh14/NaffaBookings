@@ -29,7 +29,7 @@ python tools\serve.py          # http://localhost:8888
 
 `tools/serve.py` restarts instantly on refresh; there is no watch/build step.
 
-Checks for the shared logic (dates, money, dictionary parity):
+Checks for the shared logic (dates, money, memberships, dictionary parity):
 
 ```powershell
 node tests\checks.js
@@ -43,8 +43,9 @@ The project is `ssyfekvrjmvqmkhleps` → `https://ssyfekvrjmvqmkhleps.supabase.c
 
 1. **Create the schema** — *SQL Editor → New query*, paste all of
    [`sql/schema.sql`](sql/schema.sql), **Run**. It creates the tables, the
-   no-double-booking constraint, the RPCs and every RLS policy, and seeds the
-   three courts. Safe to run again.
+   no-double-booking and no-overlap constraints, the RPCs and every RLS policy,
+   seeds the three courts, and enables the new-booking alert trigger. Safe to
+   run again (including on a project that already has the earlier version).
 2. **Optional sample data** — run [`sql/demo-data.sql`](sql/demo-data.sql) to
    fill today's board with a few bookings.
 3. **Turn email confirmation off** — *Authentication → Sign In / Providers →
@@ -156,9 +157,11 @@ frees the hours, stores the note on the customer's notification (shown in
 
 Function environment variables (Netlify → Project configuration → Environment
 variables; never in the repo): `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SMTP_HOST`,
-`SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `MAIL_FROM_NAME`, `SITE_URL`.
-The SMTP client is hand-written ([`netlify/functions/lib/smtp.js`](netlify/functions/lib/smtp.js))
-to keep the function dependency-free — no `node_modules` to bundle.
+`SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `MAIL_FROM_NAME`, `SITE_URL`,
+and optionally `BOOKING_ALERT_SECRET` for the new-booking mail. Both functions
+share the SMTP settings. The SMTP client is hand-written
+([`netlify/functions/lib/smtp.js`](netlify/functions/lib/smtp.js))
+to keep the functions dependency-free — no `node_modules` to bundle.
 
 Staff can still delete unpaid bookings without the one-hour limit, and the free
 hour shows up on both sides as soon as the row is gone.
@@ -169,21 +172,61 @@ hour shows up on both sides as soon as the row is gone.
    to the customer site. Accounts are issued by the academy; `reception01` signs
    in as `reception01@staff.naffatennis.academy`.
 2. **Dashboard** — today at a glance: hours booked per court, unpaid count,
-   money collected.
+   money collected and active members. Below it, three live lists: **Coming up**
+   (bookings and training sessions from now on), **New bookings** (every booking
+   as it arrives, newest first, with *just now* / *2 h ago* stamps) and
+   **Memberships ending soon**. A booking made while the page is open also pops
+   up as a toast, and any list refreshes by itself.
 3. **Check bookings** — one grid with every hour of all three courts for any
-   date. Paid, unpaid and manual bookings are colour-coded, and each booking
-   shows the customer's phone number (tap to call). Unpaid bookings get
+   date. Paid, unpaid, manual and training bookings are colour-coded, and each
+   booking shows the customer's phone number (tap to call). Unpaid bookings get
    **Mark paid** and **Delete**; paid ones get **Mark unpaid**. **Delete** asks
    for a note, then frees the hours, messages the customer and emails them.
 4. **Add booking manually** — date + customer name + court + from/to hour, for
-   walk-ins and phone calls. It appears on the board instantly, tagged *Manual*.
-   Staff are not limited to the customer booking window.
-5. **Settings** — the academy name, contact phone, CliQ name, address, opening
-   hours, the hour the court lights come on, and the day / night price of every
-   court. Everything here appears on the customer site immediately.
+   walk-ins and phone calls. Tick **Training session** to reserve the hour for a
+   coached session and choose the staff member it is assigned to; the board and
+   the dashboard show *Training · Coach name*. It appears instantly, tagged
+   *Manual*. Staff are not limited to the customer booking window.
+5. **Memberships** — pick a registered customer (their name and phone come from
+   their account), choose a from/to date and add the period. The list below
+   shows every membership with its dates and a badge: *Active*, *N days left*,
+   *Starts …* or *Ended …*. A membership can be removed again from the same
+   row; the database refuses two periods that overlap for the same customer.
+6. **Settings** — the academy name, contact phone, CliQ name, address, opening
+   hours, the hour the court lights come on, the day / night price of every
+   court, and **New booking notifications**: a checkbox plus the email address
+   that receives a message for every booking. Everything here appears on the
+   customer site immediately.
 
 Live updates: the staff board subscribes to Postgres changes and refreshes when
 a customer books or cancels.
+
+### Emailing reception on every new booking
+
+`Settings → New booking notifications` stores `notify_on_booking` and
+`notify_email` in `academy_settings`. When the switch is on, the trigger
+`on_booking_created` (in [`sql/schema.sql`](sql/schema.sql)) posts the booking
+to `.netlify/functions/booking-alert` with **pg_net**, so the message goes out
+even when nobody has the staff portal open:
+
+| Field in the email | Comes from |
+| --- | --- |
+| Customer, phone | the booking row |
+| Court, date, time | the booking row plus the court name |
+| Payment method / state, source | the booking row |
+| Training session and coach | `is_training` + the assigned staff member |
+
+- The destination is read from the database by the function, never from the
+  request, so only the address reception saved can receive the mail.
+- `pg_net` does the HTTP call asynchronously; if it is unavailable the trigger
+  logs a warning and the booking still succeeds. Re-running `sql/schema.sql`
+  enables the extension when your project allows it.
+- Optional hardening: put a random string in `app_secrets.booking_alert_secret`
+  (SQL editor) and set the same value as `BOOKING_ALERT_SECRET` in Netlify. The
+  trigger sends it as `x-alert-secret` and the function then rejects any post
+  without it. Both empty means the endpoint accepts anonymous posts.
+- The endpoint itself is `academy_settings.alert_endpoint`, so a different
+  deployment only needs an `update` (the default is the live Netlify site).
 
 ---
 
@@ -191,10 +234,13 @@ a customer books or cancels.
 
 ```
 courts              3 rows: name, name_ar, day price and night price per hour
-academy_settings    name, phone, CliQ, address, hours, lights-on hour, currency
+academy_settings    name, phone, CliQ, address, hours, lights-on hour, currency,
+                    notification email + switch, alert endpoint
 profiles            one per auth user: full_name, phone, role ('customer' | 'staff')
 bookings            court + date + [start_hour, end_hour) + customer + payment
+                    + is_training / staff_id (coached sessions)
 notifications       messages for customers (cancellations)
+memberships         one period per row: customer + starts_on + ends_on
 court_availability  public, read-only view: which hour blocks are taken
 ```
 
@@ -204,16 +250,26 @@ database itself rejects an overlapping row even when two customers press Confirm
 at the same instant. The app turns that into *"That time was just booked by
 someone else."*
 
+**Memberships cannot overlap either.** `memberships_no_overlap` is a GiST
+exclusion constraint on `(user_id, daterange(starts_on, ends_on, '[]'))`, so the
+same customer cannot be given two memberships covering the same day. A renewal
+is simply a second row that starts the day after the first ends; the first and
+last day are both inside the period.
+
 **Writes go through RPCs, not the table.** There is no INSERT/UPDATE/DELETE
-policy on `bookings`; the only ways in are:
+policy on `bookings` or `memberships`; the only ways in are:
 
 | RPC | Who | What it enforces |
 | --- | --- | --- |
 | `create_booking` | signed-in customer | hours inside opening times, not in the past, real court, own account, at most 2 hours per day, price from the court |
-| `staff_board` | staff | returns names and payment state for a date |
-| `staff_create_booking` | staff | manual booking, paid at the desk, tagged `manual` |
+| `staff_board` | staff | names, payment state and training details for a date |
+| `staff_create_booking` | staff | manual booking, paid at the desk, tagged `manual`; a training session must name a real staff member |
 | `staff_set_payment` | staff | paid ⇄ unpaid |
-| `staff_delete_booking` | staff | **unpaid only**; writes the customer's cancellation message, then deletes the row |
+| `staff_cancel_booking` | staff | **unpaid only**; writes the customer's cancellation message, then deletes the row |
+| `staff_dashboard` | staff | today's totals, coming up, newest bookings, memberships ending soon |
+| `staff_memberships` | staff | every membership period plus the registered customers to pick from |
+| `staff_create_membership` | staff | real customer, `ends_on >= starts_on`, no overlapping period |
+| `staff_delete_membership` | staff | removes a period (mistakes, refunds) |
 
 **Who can read what.** `court_availability` exposes only occupied hour blocks, so
 visitors can see free hours before signing in. Customers see their own bookings
@@ -372,17 +428,18 @@ js/backend.js       Supabase client, RPC calls, friendly errors
 js/util.js          Amman dates, money, escaping, DOM helpers (CommonJS-exported)
 js/i18n.js          English + Arabic dictionaries, direction, `t()`
 js/customer.js      booking flow, auth, my bookings
-js/staff.js         sign in, dashboard, day board, manual booking
-sql/schema.sql      tables, RLS, RPCs, exclusion constraint (run once)
+js/staff.js         sign in, dashboard, day board, memberships, manual booking
+sql/schema.sql      tables, RLS, RPCs, exclusion constraints (run once)
 sql/staff-account.sql  how to issue an employee account
 sql/demo-data.sql   optional sample bookings
 netlify.toml        publish root, /staff rewrites, headers, functions dir
-netlify/functions/  cancel-email.js (staff-gated) + lib/smtp.js
+netlify/functions/  cancel-email.js (staff-gated), booking-alert.js (new-booking
+                    mail) + lib/smtp.js
 assets/             logo master, mark crop, favicons, og image
 emails/             branded confirmation email (Supabase Auth template)
 tools/serve.py      local server with the same rewrites
 tools/apply-email-settings.py  SMTP + email template setup via the Supabase API
-tests/checks.js     node checks for dates, money and dictionary parity
+tests/checks.js     node checks for dates, money, memberships and dictionary parity
 ```
 
 ## Troubleshooting
@@ -393,4 +450,6 @@ tests/checks.js     node checks for dates, money and dictionary parity
 | Staff sign-in says *Staff accounts only* | the account exists but `profiles.role` is still `customer` — run the update in `sql/staff-account.sql` |
 | Deleting a booking fails with *Paid bookings cannot be deleted* | mark it unpaid first, or leave it as a record |
 | New customer cannot sign in right after registering | email confirmation is ON — turn it off (step 3) |
+| No email arrives for a new booking | the switch is off in *Settings*, the SMTP variables are missing, `pg_net` is not enabled in the database, or `academy_settings.alert_endpoint` still points at another site |
+| *This customer already has a membership covering part of that period* | remove or shorten the existing period first; two memberships for one customer may not overlap |
 | Arabic layout flips but some icons point the wrong way | the arrow in *back* links flips via `[dir="rtl"]`; add new directional icons there |

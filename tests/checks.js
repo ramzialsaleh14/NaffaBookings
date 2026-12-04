@@ -84,6 +84,40 @@ check('nowInAmman returns a valid Amman date and hour', () => {
   assert.ok(now.hour >= 0 && now.hour <= 23, 'hour ' + now.hour);
 });
 
+console.log('memberships');
+
+check('daysBetween counts whole days between ISO dates', () => {
+  assert.equal(U.daysBetween('2026-12-01', '2026-12-31'), 30);
+  assert.equal(U.daysBetween('2026-12-31', '2026-12-01'), -30);
+  assert.equal(U.daysBetween('2028-02-28', '2028-03-01'), 2);
+});
+
+check('membership state follows the from/to dates', () => {
+  const today = '2026-12-04';
+  assert.equal(U.membershipState({ starts_on: '2026-12-01', ends_on: '2026-12-31' }, today).state, 'active');
+  assert.equal(U.membershipState({ starts_on: '2026-12-01', ends_on: '2026-12-11' }, today).state, 'expiring');
+  assert.equal(U.membershipState({ starts_on: '2026-12-10', ends_on: '2027-01-10' }, today).state, 'upcoming');
+  assert.equal(U.membershipState({ starts_on: '2026-11-01', ends_on: '2026-12-03' }, today).state, 'expired');
+});
+
+check('a membership ends today but still counts as expiring', () => {
+  const today = '2026-12-04';
+  const s = U.membershipState({ starts_on: '2026-12-01', ends_on: '2026-12-04' }, today);
+  assert.equal(s.state, 'expiring');
+  assert.equal(s.daysLeft, 0);
+});
+
+check('the first and last day are inside the membership', () => {
+  const today = '2026-12-04';
+  assert.equal(U.membershipState({ starts_on: today, ends_on: today }, today).state, 'expiring');
+  assert.equal(U.membershipState({ starts_on: '2026-12-05', ends_on: '2026-12-20' }, today).startsIn, 1);
+});
+
+check('a broken membership never looks active', () => {
+  assert.equal(U.membershipState(null, '2026-12-04').state, 'expired');
+  assert.equal(U.membershipState({ starts_on: '2026-12-01' }, '2026-12-04').state, 'expired');
+});
+
 console.log('display');
 
 check('money keeps Latin digits in Arabic', () => {

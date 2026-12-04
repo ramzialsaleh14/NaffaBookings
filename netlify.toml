@@ -3,8 +3,8 @@
 [build]
   publish = "."
 
-# Cancel-notification email sender (see netlify/functions/cancel-email.js).
-# Its settings come from environment variables, never from this file.
+# Cancel-notification and new-booking email senders (see netlify/functions/).
+# Their settings come from environment variables, never from this file.
 [functions]
   directory = "netlify/functions"
 

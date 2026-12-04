@@ -77,7 +77,13 @@
     court_not_found: 'errors.courtNotFound',
     too_late_to_cancel: 'errors.tooLateCancel',
     not_your_booking: 'errors.notYours',
-    invalid_status: 'errors.generic'
+    invalid_status: 'errors.generic',
+    invalid_user: 'errors.invalidUser',
+    invalid_staff: 'errors.invalidStaff',
+    invalid_membership: 'errors.invalidMembership',
+    membership_overlap: 'errors.membershipOverlap',
+    membership_not_found: 'errors.membershipNotFound',
+    invalid_email: 'errors.invalidEmail'
   };
 
   function friendlyError(err) {
@@ -351,11 +357,53 @@
         p_court: payload.courtId,
         p_start: payload.start,
         p_end: payload.end,
-        p_phone: payload.phone || ''
+        p_phone: payload.phone || '',
+        p_training: Boolean(payload.training),
+        p_staff: payload.staffId || null
       });
     }).then(function (res) {
       if (res.error) throw res.error;
       return res.data;
+    });
+  }
+
+  function staffDashboard() {
+    return ensureClient().then(function (sb) {
+      return sb.rpc('staff_dashboard');
+    }).then(function (res) {
+      if (res.error) throw res.error;
+      return res.data;
+    });
+  }
+
+  function staffMemberships() {
+    return ensureClient().then(function (sb) {
+      return sb.rpc('staff_memberships');
+    }).then(function (res) {
+      if (res.error) throw res.error;
+      return res.data;
+    });
+  }
+
+  function staffCreateMembership(payload) {
+    return ensureClient().then(function (sb) {
+      return sb.rpc('staff_create_membership', {
+        p_user: payload.userId,
+        p_start: payload.start,
+        p_end: payload.end
+      });
+    }).then(function (res) {
+      if (res.error) throw res.error;
+      return res.data;
+    });
+  }
+
+  function staffDeleteMembership(membershipId) {
+    return ensureClient().then(function (sb) {
+      return sb.rpc('staff_delete_membership', { p_membership: membershipId });
+    }).then(function (res) {
+      if (res.error) throw res.error;
+      return res.data || null;
     });
   }
 
@@ -416,7 +464,9 @@
         p_close_hour: payload.closeHour,
         p_night_from_hour: payload.nightFromHour,
         p_require_verification: Boolean(payload.requireVerification),
-        p_longitude: payload.longitude == null ? null : payload.longitude
+        p_longitude: payload.longitude == null ? null : payload.longitude,
+        p_notify_on_booking: Boolean(payload.notifyOnBooking),
+        p_notify_email: payload.notifyEmail || ''
       });
     }).then(function (res) {
       if (res.error) throw res.error;
@@ -495,6 +545,10 @@
     markNotificationsRead: markNotificationsRead,
     staffBoard: staffBoard,
     staffCreateBooking: staffCreateBooking,
+    staffDashboard: staffDashboard,
+    staffMemberships: staffMemberships,
+    staffCreateMembership: staffCreateMembership,
+    staffDeleteMembership: staffDeleteMembership,
     staffSetPayment: staffSetPayment,
     staffCancelBooking: staffCancelBooking,
     sendCancelEmail: sendCancelEmail,

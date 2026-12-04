@@ -1,5 +1,5 @@
 /* Staff portal: issued accounts only.
-   Hash routes: #/home · #/bookings · #/new
+   Hash routes: #/home · #/bookings · #/memberships · #/new · #/settings
    Sign in with the username the academy issued; the account behind it is
    <username>@<staffDomain>.
 */
@@ -17,6 +17,8 @@
   var state = {
     date: U.todayISO(),
     board: null,
+    dash: null,
+    memberships: null,
     loading: false,
     ready: false,
     session: null,
@@ -28,6 +30,8 @@
     form: null,
     settingsDraft: null,
     cancelTarget: null,
+    memberTarget: null,
+    memberForm: null,
     connectionError: ''
   };
 
@@ -51,14 +55,66 @@
 
   var loadSeq = 0;
 
+  function settingsNow() {
+    return (state.board && state.board.settings) ||
+      (state.dash && state.dash.settings) || {};
+  }
+
+  function courtsNow() {
+    return (state.board && state.board.courts) ||
+      (state.dash && state.dash.courts) || [];
+  }
+
   function money(amount) {
-    var currency = (state.board && state.board.settings && state.board.settings.currency) || 'JOD';
+    var currency = settingsNow().currency || 'JOD';
     return U.money(amount, currency, lang());
   }
 
   function courtLabel(courtId) {
-    var court = (state.board && state.board.courts || []).filter(function (c) { return c.id === courtId; })[0];
+    var court = courtsNow().filter(function (c) { return c.id === courtId; })[0];
     return court ? U.courtName(court, lang()) : '—';
+  }
+
+  /* "just now" / "12 min ago" / "3 h ago" for a timestamptz string. */
+  function relativeTime(iso) {
+    var then = Date.parse(iso || '');
+    if (!isFinite(then)) return '';
+    var minutes = Math.round((Date.now() - then) / 60000);
+    if (minutes < 1) return t('staff.justNow');
+    if (minutes < 60) return t('staff.minutesAgo', { n: minutes });
+    var hours = Math.round(minutes / 60);
+    if (hours < 24) return t('staff.hoursAgo', { n: hours });
+    return t('staff.daysAgo', { n: Math.round(hours / 24) });
+  }
+
+  /* Today / Tomorrow / "1 Dec 2026" for a booking date. */
+  function dayLabel(iso) {
+    var today = U.todayISO();
+    if (iso === today) return t('common.today');
+    if (iso === U.addDays(today, 1)) return t('common.tomorrow');
+    return U.formatDateShort(iso, lang());
+  }
+
+  /* A customer booking arrives over realtime: show it straight away. */
+  function announceBooking(booking) {
+    toast(t('staff.newBookingToast', {
+      name: booking.customer_name || '',
+      court: courtLabel(booking.court_id),
+      date: dayLabel(booking.booking_date),
+      time: U.rangeLabel(booking.start_hour, booking.end_hour)
+    }), 'ok');
+  }
+
+  function trainingBadge(booking) {
+    if (!booking || !booking.is_training) return '';
+    var label = t('staff.trainingTag');
+    if (booking.staff_name) label += ' · ' + booking.staff_name;
+    return '<span class="badge badge-training">' + esc(label) + '</span>';
+  }
+
+  function paymentBadge(booking) {
+    return '<span class="badge ' + (booking.payment_status === 'paid' ? 'badge-paid' : 'badge-unpaid') + '">' +
+      esc(t(booking.payment_status === 'paid' ? 'status.paid' : 'status.unpaid')) + '</span>';
   }
 
   /* ---------------------------------------------------------------- routing */
@@ -66,6 +122,7 @@
   function currentRoute() {
     var hash = String(window.location.hash || '').replace(/^#\/?/, '');
     if (hash === 'bookings') return 'bookings';
+    if (hash === 'memberships') return 'memberships';
     if (hash === 'new') return 'new';
     if (hash === 'settings') return 'settings';
     return 'home';
@@ -80,18 +137,66 @@
     var next = currentRoute();
     if (next !== state.route) {
       state.formError = '';
+      state.memberTarget = null;
       if (next !== 'settings') state.settingsDraft = null;
     }
     state.route = next;
     if (isStaff()) {
-      if (state.route === 'bookings' || state.route === 'home') loadBoard(state.date);
+      if (state.route === 'home') loadDashboard();
+      if (state.route === 'bookings') loadBoard(state.date);
       if (state.route === 'new' && (!state.board || state.board.date !== state.date)) loadBoard(state.date);
       if (state.route === 'settings' && !state.board) loadBoard(state.date);
+      if (state.route === 'memberships') loadMemberships();
     }
     render();
   }
 
   /* ---------------------------------------------------------------- loading */
+
+  function loadDashboard(force) {
+    if (!isStaff()) return;
+    if (!force && state.dash) { render(); return; }
+    state.loading = true;
+    var seq = ++loadSeq;
+    render();
+
+    B.staffDashboard().then(function (dash) {
+      if (seq !== loadSeq) return;
+      state.loading = false;
+      state.dash = dash;
+      state.connectionError = '';
+      render();
+    }).catch(function (err) {
+      if (seq !== loadSeq) return;
+      state.loading = false;
+      state.connectionError = B.friendlyError(err);
+      toast(state.connectionError, 'error');
+      render();
+    });
+  }
+
+  function loadMemberships(force) {
+    if (!isStaff()) return;
+    if (!force && state.memberships) { render(); return; }
+    state.loading = true;
+    var seq = ++loadSeq;
+    render();
+
+    B.staffMemberships().then(function (data) {
+      if (seq !== loadSeq) return;
+      state.loading = false;
+      state.memberships = data;
+      state.connectionError = '';
+      if (!state.memberForm) seedMemberForm(data);
+      render();
+    }).catch(function (err) {
+      if (seq !== loadSeq) return;
+      state.loading = false;
+      state.connectionError = B.friendlyError(err);
+      toast(state.connectionError, 'error');
+      render();
+    });
+  }
 
   function loadBoard(date, force) {
     if (!isStaff()) return;
@@ -105,6 +210,7 @@
       if (seq !== loadSeq) return;
       state.loading = false;
       state.board = board;
+      state.dash = null;
       state.connectionError = '';
       if (state.route === 'new' && !state.form) seedForm(board);
       render();
@@ -125,7 +231,20 @@
       name: '',
       courtId: courts[0] ? courts[0].id : '',
       start: settings.open_hour,
-      end: Math.min(settings.open_hour + 1, settings.close_hour)
+      end: Math.min(settings.open_hour + 1, settings.close_hour),
+      phone: '',
+      training: false,
+      staffId: ''
+    };
+  }
+
+  function seedMemberForm(data) {
+    var customers = (data && data.customers) || [];
+    var today = U.todayISO();
+    state.memberForm = {
+      userId: customers[0] ? customers[0].id : '',
+      start: today,
+      end: U.addDays(today, 30)
     };
   }
 
@@ -206,7 +325,7 @@
   function stats(board) {
     var settings = board.settings || { open_hour: 8, close_hour: 22 };
     var perCourt = settings.close_hour - settings.open_hour;
-    var bookings = board.bookings || [];
+    var bookings = board.bookings || board.today || [];
     var booked = 0;
     var unpaid = 0;
     var collected = 0;
@@ -225,14 +344,42 @@
     };
   }
 
-  function viewHome() {
-    if (!state.board) return viewLoading();
-    var board = state.board;
-    var s = stats(board);
+  function daysLeftLabel(days) {
+    if (!days || days <= 0) return t('staff.memberEndsToday');
+    if (days === 1) return t('staff.memberOneDay');
+    return t('staff.memberDaysLeft', { n: days });
+  }
 
-    var cards = (board.courts || []).map(function (court) {
+  function membershipBadge(membership) {
+    var s = U.membershipState(membership, U.todayISO());
+    if (s.state === 'active') {
+      return '<span class="badge badge-paid">' + esc(t('staff.memberActive')) + '</span>';
+    }
+    if (s.state === 'expiring') {
+      return '<span class="badge badge-unpaid">' + esc(daysLeftLabel(s.daysLeft)) + '</span>';
+    }
+    if (s.state === 'upcoming') {
+      return '<span class="badge badge-manual">' +
+        esc(t('staff.memberUpcoming', { date: U.formatDateShort(membership.starts_on, lang()) })) + '</span>';
+    }
+    return '<span class="badge badge-ghost">' +
+      esc(t('staff.memberExpired', { date: U.formatDateShort(membership.ends_on, lang()) })) + '</span>';
+  }
+
+  function feedEmpty(message) {
+    return '<div class="empty" style="padding:24px 16px">' + esc(message) + '</div>';
+  }
+
+  function viewHome() {
+    if (!state.dash) return viewLoading();
+    var dash = state.dash;
+    var s = stats(dash);
+    var soonDays = (dash.counts && dash.counts.soon_days) || U.MEMBERSHIP_SOON_DAYS;
+    var activeMembers = (dash.counts && dash.counts.members_active) || 0;
+
+    var courtCards = (dash.courts || []).map(function (court) {
       var hours = 0;
-      (board.bookings || []).forEach(function (b) {
+      (dash.today || []).forEach(function (b) {
         if (b.court_id === court.id) hours += b.end_hour - b.start_hour;
       });
       var pct = s.perCourt ? Math.round((hours / s.perCourt) * 100) : 0;
@@ -244,9 +391,56 @@
       '</div>';
     }).join('');
 
+    var upcoming = (dash.upcoming || []).map(function (b) {
+      return '<div class="feed-item">' +
+        '<div class="feed-when">' +
+          '<strong>' + esc(dayLabel(b.booking_date)) + '</strong>' +
+          '<span>' + esc(U.rangeLabel(b.start_hour, b.end_hour)) + '</span>' +
+        '</div>' +
+        '<div class="grow">' +
+          '<strong dir="auto">' + esc(b.customer_name) + '</strong>' +
+          '<p class="small muted">' + esc(b.court_name || courtLabel(b.court_id)) +
+            ' · ' + esc(b.reference) + '</p>' +
+          '<div class="tag-row">' + paymentBadge(b) + trainingBadge(b) + '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    var recent = (dash.recent || []).map(function (b) {
+      var sourceTag = '<span class="badge badge-ghost">' +
+        esc(t(b.source === 'manual' ? 'common.manual' : 'common.online')) + '</span>';
+      return '<div class="feed-item">' +
+        '<div class="grow">' +
+          '<strong dir="auto">' + esc(b.customer_name) + '</strong>' +
+          '<p class="small muted">' + esc(b.court_name || courtLabel(b.court_id)) +
+            ' · ' + esc(dayLabel(b.booking_date)) + ' ' + esc(U.rangeLabel(b.start_hour, b.end_hour)) + '</p>' +
+          '<div class="tag-row">' + paymentBadge(b) + trainingBadge(b) +
+            '<span class="badge badge-ghost">' + esc(relativeTime(b.created_at)) + '</span>' + sourceTag +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    var expiring = (dash.expiring || []).map(function (m) {
+      var phone = m.phone
+        ? '<a class="small" dir="ltr" href="tel:' + esc(U.normalizePhone(m.phone)) + '">' +
+            esc(U.formatPhone(m.phone)) + '</a>'
+        : '';
+      return '<div class="feed-item">' +
+        '<div class="feed-when">' +
+          '<strong>' + esc(U.formatDateShort(m.ends_on, lang())) + '</strong>' +
+          '<span>' + esc(daysLeftLabel(m.days_left)) + '</span>' +
+        '</div>' +
+        '<div class="grow">' +
+          '<strong dir="auto">' + esc(m.full_name) + '</strong>' +
+          (phone ? '<p class="small muted">' + phone + '</p>' : '') +
+        '</div>' +
+      '</div>';
+    }).join('');
+
     return '<div class="page-head" style="margin-top:8px">' +
         '<h1>' + esc(t('staff.todayTitle')) + '</h1>' +
-        '<p>' + esc(t('staff.todaySub', { date: U.formatDateLong(board.date || state.date, lang()) })) + '</p>' +
+        '<p>' + esc(t('staff.todaySub', { date: U.formatDateLong(dash.date || state.date, lang()) })) + '</p>' +
       '</div>' +
 
       '<div class="stat-grid">' +
@@ -265,9 +459,55 @@
           '<span class="v" style="font-size:26px">' + esc(money(s.collected)) + '</span>' +
           '<span class="small muted">' + esc(t('common.paid')) + '</span>' +
         '</div>' +
+        '<div class="stat-card">' +
+          '<span class="k">' + esc(t('staff.statMembers')) + '</span>' +
+          '<span class="v">' + activeMembers + '</span>' +
+          '<span class="small muted">' + esc(t('staff.memberships')) + '</span>' +
+        '</div>' +
       '</div>' +
 
-      '<div class="panel" style="margin-top:20px">' +
+      '<div class="dash-grid" style="margin-top:20px">' +
+        '<div class="panel">' +
+          '<div class="panel-head">' +
+            '<div>' +
+              '<h2>' + esc(t('staff.upcomingTitle')) + '</h2>' +
+              '<p class="small muted" style="margin-top:4px">' + esc(t('staff.upcomingSub')) + '</p>' +
+            '</div>' +
+            '<a class="btn btn-sm" href="#/bookings">' + esc(t('staff.checkBookings')) + '</a>' +
+          '</div>' +
+          '<div class="feed">' +
+            (upcoming || feedEmpty(t('staff.noUpcoming'))) +
+          '</div>' +
+        '</div>' +
+
+        '<div class="panel">' +
+          '<div class="panel-head">' +
+            '<div>' +
+              '<h2>' + esc(t('staff.newBookingsTitle')) + '</h2>' +
+              '<p class="small muted" style="margin-top:4px">' + esc(t('staff.newBookingsSub')) + '</p>' +
+            '</div>' +
+          '</div>' +
+          '<div class="feed">' +
+            (recent || feedEmpty(t('staff.noRecent'))) +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="panel" style="margin-top:16px">' +
+        '<div class="panel-head">' +
+          '<div>' +
+            '<h2>' + esc(t('staff.endsSoonTitle')) + '</h2>' +
+            '<p class="small muted" style="margin-top:4px">' +
+              esc(t('staff.endsSoonSub', { n: soonDays })) + '</p>' +
+          '</div>' +
+          '<a class="btn btn-sm btn-accent" href="#/memberships">' + esc(t('staff.memberships')) + '</a>' +
+        '</div>' +
+        '<div class="feed">' +
+          (expiring || feedEmpty(t('staff.noEndingSoon', { n: soonDays }))) +
+        '</div>' +
+      '</div>' +
+
+      '<div class="panel" style="margin-top:16px">' +
         '<div class="row-between" style="flex-wrap:wrap;margin-bottom:16px">' +
           '<p class="small muted">' + esc(t('staff.hoursBooked', { n: s.booked, total: s.totalHours })) +
             ' · ' + esc(t('staff.statUnpaid')) + ': ' + s.unpaid + '</p>' +
@@ -277,7 +517,7 @@
             '<a class="btn btn-sm btn-accent" href="#/new">' + esc(t('staff.addManually')) + '</a>' +
           '</div>' +
         '</div>' +
-        '<div class="stat-grid">' + cards + '</div>' +
+        '<div class="stat-grid">' + courtCards + '</div>' +
       '</div>';
   }
 
@@ -372,9 +612,9 @@
           ' · ' + esc(booking.reference) + '</span>' +
         phone +
         '<span class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">' +
-          '<span class="badge ' + (booking.payment_status === 'paid' ? 'badge-paid' : 'badge-unpaid') + '">' +
-            esc(t(booking.payment_status === 'paid' ? 'status.paid' : 'status.unpaid')) + '</span>' +
+          paymentBadge(booking) +
           tag +
+          trainingBadge(booking) +
         '</span>' +
         actions +
       '</div>' +
@@ -420,6 +660,11 @@
         esc(U.courtName(court, lang())) + '</option>';
     }).join('');
 
+    var staffOptions = (board.staff || []).map(function (member) {
+      return '<option value="' + esc(member.id) + '"' + (member.id === form.staffId ? ' selected' : '') + '>' +
+        esc(member.name) + '</option>';
+    }).join('');
+
     var error = state.formError
       ? '<div class="form-error" style="margin-bottom:16px">' + esc(state.formError) + '</div>' : '';
 
@@ -456,12 +701,146 @@
               '<label for="nb_end">' + esc(t('staff.toHour')) + '</label>' +
               '<select class="select" id="nb_end" name="end" required>' + hourOptions(form.end) + '</select>' +
             '</div>' +
+            '<div class="field" style="grid-column:1 / -1">' +
+              '<label class="check-row" for="nb_training" style="margin-top:0">' +
+                '<input type="checkbox" id="nb_training" name="training"' + (form.training ? ' checked' : '') + ' />' +
+                '<span>' +
+                  '<strong>' + esc(t('staff.trainingSession')) + '</strong>' +
+                  '<small>' + esc(t('staff.trainingHint')) + '</small>' +
+                '</span>' +
+              '</label>' +
+            '</div>' +
+            '<div class="field" id="nb_staff_field"' + (form.training ? '' : ' hidden') + '>' +
+              '<label for="nb_staff">' + esc(t('staff.assignedStaff')) + '</label>' +
+              '<select class="select" id="nb_staff" name="staffId"' + (form.training ? '' : ' disabled') + '>' +
+                '<option value="">' + esc(t('staff.chooseStaff')) + '</option>' + staffOptions +
+              '</select>' +
+            '</div>' +
           '</div>' +
           '<button class="btn btn-primary btn-lg" type="submit" style="margin-top:20px"' +
             (state.busy ? ' disabled' : '') + '>' +
             esc(state.busy ? t('common.saving') : t('staff.saveBooking')) + '</button>' +
         '</form>' +
       '</div>';
+  }
+
+  /* ---------------------------------------------------------------- memberships */
+
+  function viewMemberships() {
+    if (!state.memberships) return viewLoading();
+
+    var data = state.memberships;
+    var customers = data.customers || [];
+    var today = U.todayISO();
+    var form = state.memberForm || { userId: '', start: today, end: U.addDays(today, 30) };
+
+    var customerOptions = customers.map(function (customer) {
+      var label = customer.full_name || customer.email || '';
+      if (customer.phone) label += ' · ' + U.formatPhone(customer.phone);
+      return '<option value="' + esc(customer.id) + '"' +
+        (customer.id === form.userId ? ' selected' : '') + '>' + esc(label) + '</option>';
+    }).join('');
+
+    var rank = { expiring: 0, active: 1, upcoming: 2, expired: 3 };
+    var rows = (data.members || []).slice().sort(function (a, b) {
+      var ra = rank[U.membershipState(a, today).state];
+      var rb = rank[U.membershipState(b, today).state];
+      if (ra !== rb) return ra - rb;
+      return String(a.ends_on).localeCompare(String(b.ends_on));
+    }).map(function (member) {
+      var phone = member.phone
+        ? '<a class="small muted" dir="ltr" href="tel:' + esc(U.normalizePhone(member.phone)) + '">' +
+            esc(U.formatPhone(member.phone)) + '</a>'
+        : '';
+      var email = member.email
+        ? '<span class="small muted" dir="ltr">' + esc(member.email) + '</span>'
+        : '';
+      return '<div class="member-row">' +
+        '<div class="member-main">' +
+          '<strong dir="auto">' + esc(member.full_name) + '</strong>' +
+          (phone || email ? '<div class="row" style="gap:8px;flex-wrap:wrap">' + phone + email + '</div>' : '') +
+        '</div>' +
+        '<div class="member-dates">' +
+          esc(U.formatDateShort(member.starts_on, lang())) + ' &ndash; ' +
+          esc(U.formatDateShort(member.ends_on, lang())) +
+        '</div>' +
+        membershipBadge(member) +
+        '<button type="button" class="btn btn-sm btn-danger" data-action="remove-membership"' +
+          ' data-id="' + esc(member.id) + '"' +
+          ' data-name="' + esc(member.full_name) + '"' +
+          ' data-from="' + esc(U.formatDateShort(member.starts_on, lang())) + '"' +
+          ' data-to="' + esc(U.formatDateShort(member.ends_on, lang())) + '">' +
+          esc(t('staff.memberRemove')) + '</button>' +
+      '</div>';
+    }).join('');
+
+    var error = state.formError
+      ? '<div class="form-error" style="margin-bottom:16px">' + esc(state.formError) + '</div>' : '';
+
+    var noCustomers = customers.length
+      ? ''
+      : '<p class="small muted" style="margin-top:12px">' + esc(t('staff.noCustomers')) + '</p>';
+
+    return '<div class="page-head">' +
+        '<h1>' + esc(t('staff.membershipsTitle')) + '</h1>' +
+        '<p>' + esc(t('staff.membershipsSub')) + '</p>' +
+      '</div>' +
+
+      '<form data-form="membership" style="max-width:880px">' +
+        error +
+        '<div class="card">' +
+          '<h2 style="font-size:17px">' + esc(t('staff.addMember')) + '</h2>' +
+          '<div class="form-grid three">' +
+            '<div class="field">' +
+              '<label for="mb_user">' + esc(t('staff.memberUser')) + '</label>' +
+              '<select class="select" id="mb_user" name="userId"' + (customers.length ? '' : ' disabled') + '>' +
+                '<option value="">' + esc(t('staff.memberPick')) + '</option>' + customerOptions +
+              '</select>' +
+            '</div>' +
+            '<div class="field">' +
+              '<label for="mb_start">' + esc(t('staff.memberFrom')) + '</label>' +
+              '<input class="input" id="mb_start" name="start" type="date" value="' + esc(form.start) + '" required />' +
+            '</div>' +
+            '<div class="field">' +
+              '<label for="mb_end">' + esc(t('staff.memberTo')) + '</label>' +
+              '<input class="input" id="mb_end" name="end" type="date" value="' + esc(form.end) + '" required />' +
+            '</div>' +
+          '</div>' +
+          noCustomers +
+          '<button class="btn btn-primary" type="submit" style="margin-top:18px"' +
+            (state.busy || !customers.length ? ' disabled' : '') + '>' +
+            esc(state.busy ? t('common.saving') : t('staff.addMember')) + '</button>' +
+        '</div>' +
+      '</form>' +
+
+      '<div class="panel" style="margin-top:16px">' +
+        '<div class="panel-head">' +
+          '<h2>' + esc(t('staff.membershipsTitle')) + '</h2>' +
+        '</div>' +
+        (rows
+          ? '<div class="members">' + rows + '</div>'
+          : feedEmpty(t('staff.noMembers'))) +
+      '</div>';
+  }
+
+  /* Removing a period is destructive, so it goes through a small dialog. */
+  function membershipDialog() {
+    var target = state.memberTarget;
+    if (!target) return '';
+    return '<div class="modal-backdrop" data-action="member-close">' +
+      '<div class="modal card" role="dialog" aria-modal="true" aria-labelledby="memberTitle">' +
+        '<h2 id="memberTitle">' + esc(t('staff.memberRemoveTitle')) + '</h2>' +
+        '<p class="muted small">' +
+          esc(t('staff.memberRemoveSub', { name: target.name, from: target.from, to: target.to })) + '</p>' +
+        (target.error ? '<div class="form-error" style="margin-top:12px">' + esc(target.error) + '</div>' : '') +
+        '<div class="modal-actions">' +
+          '<button type="button" class="btn" data-action="member-dismiss"' +
+            (target.busy ? ' disabled' : '') + '>' + esc(t('common.cancel')) + '</button>' +
+          '<button type="button" class="btn btn-danger" data-action="member-confirm"' +
+            (target.busy ? ' disabled' : '') + '>' + esc(t('staff.memberRemoveBtn')) + '</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
   }
 
   /* ---------------------------------------------------------------- settings */
@@ -483,7 +862,9 @@
       nightFromHour: draft ? draft.nightFromHour : (s.night_from_hour == null ? 18 : s.night_from_hour),
       requireVerification: draft
         ? draft.requireVerification
-        : Boolean(s.require_verification)
+        : Boolean(s.require_verification),
+      notifyOnBooking: draft ? draft.notifyOnBooking : Boolean(s.notify_on_booking),
+      notifyEmail: draft ? draft.notifyEmail : (s.notify_email || '')
     };
 
     var hourOptions = function (selected, min, max) {
@@ -593,6 +974,24 @@
         '</div>' +
 
         '<div class="card">' +
+          '<h2 style="font-size:17px">' + esc(t('staff.notifyTitle')) + '</h2>' +
+          '<label class="check-row" for="st_notify_booking">' +
+            '<input type="checkbox" id="st_notify_booking" name="notifyOnBooking"' +
+              (values.notifyOnBooking ? ' checked' : '') + ' />' +
+            '<span>' +
+              '<strong>' + esc(t('staff.notifyOnBooking')) + '</strong>' +
+              '<small>' + esc(t('staff.notifyOnBookingHint')) + '</small>' +
+            '</span>' +
+          '</label>' +
+          '<div class="field" style="margin-top:16px;max-width:420px">' +
+            '<label for="st_notify_email">' + esc(t('staff.notifyEmail')) + '</label>' +
+            '<input class="input" id="st_notify_email" name="notifyEmail" type="email" dir="ltr" ' +
+              'value="' + esc(values.notifyEmail) + '" placeholder="reception@example.com" />' +
+            '<span class="hint">' + esc(t('staff.notifyEmailHint')) + '</span>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="card">' +
           '<h2 style="font-size:17px">' + esc(t('staff.pricesTitle')) + '</h2>' +
           rows +
         '</div>' +
@@ -621,6 +1020,8 @@
       html = viewNotStaff();
     } else if (state.route === 'bookings') {
       html = viewBookings();
+    } else if (state.route === 'memberships') {
+      html = viewMemberships();
     } else if (state.route === 'new') {
       html = viewNew();
     } else if (state.route === 'settings') {
@@ -629,7 +1030,7 @@
       html = viewHome();
     }
 
-    app.innerHTML = html + cancelDialog();
+    app.innerHTML = html + cancelDialog() + membershipDialog();
     updateChrome();
   }
 
@@ -667,7 +1068,7 @@
     var nav = document.getElementById('staffNav');
 
     var signedIn = state.ready && state.session && isStaff();
-    var settings = (state.board && state.board.settings) || {};
+    var settings = settingsNow();
 
     if (settings.academy_name) {
       document.querySelectorAll('[data-brand-name]').forEach(function (node) {
@@ -815,20 +1216,28 @@
       courtId: String(data.get('courtId') || ''),
       start: Number(data.get('start')),
       end: Number(data.get('end')),
-      phone: String(data.get('phone') || '').trim()
+      phone: String(data.get('phone') || '').trim(),
+      training: Boolean(data.get('training')),
+      staffId: String(data.get('staffId') || '')
     };
 
-    state.form = { date: payload.date, name: payload.name, courtId: payload.courtId, start: payload.start, end: payload.end, phone: payload.phone };
+    state.form = {
+      date: payload.date, name: payload.name, courtId: payload.courtId,
+      start: payload.start, end: payload.end, phone: payload.phone,
+      training: payload.training, staffId: payload.staffId
+    };
     state.formError = '';
 
     if (!payload.date) { state.formError = t('errors.invalidDate'); render(); return; }
     if (payload.name.length < 2) { state.formError = t('errors.invalidName'); render(); return; }
     if (!(payload.end > payload.start)) { state.formError = t('errors.invalidHours'); render(); return; }
+    if (payload.training && !payload.staffId) { state.formError = t('errors.invalidStaff'); render(); return; }
     if (payload.phone) {
       var phoneCheck = U.validatePhone(payload.phone);
       if (!phoneCheck.ok) { state.formError = t('errors.phoneInvalid'); render(); return; }
       payload.phone = phoneCheck.e164;
     }
+    if (!payload.training) payload.staffId = '';
 
     state.busy = true;
     render();
@@ -838,12 +1247,82 @@
       toast(t('staff.saved', { ref: booking.reference }), 'ok');
       state.form = null;
       state.board = null;
+      state.dash = null;
       state.date = payload.date;
       go('#/bookings');
     }).catch(function (err) {
       state.busy = false;
       state.formError = B.friendlyError(err);
       toast(state.formError, 'error');
+      render();
+    });
+  }
+
+  function saveMembership(form) {
+    var data = new FormData(form);
+    var payload = {
+      userId: String(data.get('userId') || ''),
+      start: String(data.get('start') || ''),
+      end: String(data.get('end') || '')
+    };
+
+    state.memberForm = payload;
+    state.formError = '';
+
+    if (!payload.userId) { state.formError = t('errors.invalidUser'); render(); return; }
+    if (!U.isValidISO(payload.start) || !U.isValidISO(payload.end)) {
+      state.formError = t('errors.invalidDate'); render(); return;
+    }
+    if (payload.end < payload.start) { state.formError = t('errors.invalidMembership'); render(); return; }
+
+    var customers = (state.memberships && state.memberships.customers) || [];
+    var chosen = customers.filter(function (c) { return c.id === payload.userId; })[0];
+
+    state.busy = true;
+    render();
+
+    B.staffCreateMembership(payload).then(function () {
+      state.busy = false;
+      state.memberForm = null;
+      state.memberships = null;
+      state.dash = null;
+      toast(t('staff.memberSaved', { name: (chosen && chosen.full_name) || '' }), 'ok');
+      loadMemberships(true);
+    }).catch(function (err) {
+      state.busy = false;
+      state.formError = B.friendlyError(err);
+      toast(state.formError, 'error');
+      render();
+    });
+  }
+
+  function openMemberDialog(id, name, from, to) {
+    state.memberTarget = { id: id, name: name || '', from: from || '', to: to || '', error: '', busy: false };
+    render();
+  }
+
+  function closeMemberDialog() {
+    state.memberTarget = null;
+    render();
+  }
+
+  function removeMembership() {
+    var target = state.memberTarget;
+    if (!target || target.busy) return;
+    target.busy = true;
+    target.error = '';
+    render();
+
+    B.staffDeleteMembership(target.id).then(function () {
+      state.memberTarget = null;
+      state.memberships = null;
+      state.dash = null;
+      toast(t('staff.memberRemoved'), 'ok');
+      loadMemberships(true);
+    }).catch(function (err) {
+      if (!state.memberTarget) return;
+      state.memberTarget.busy = false;
+      state.memberTarget.error = B.friendlyError(err);
       render();
     });
   }
@@ -857,7 +1336,9 @@
       address: String(data.get('address') || '').trim(),
       openHour: Number(data.get('openHour')),
       closeHour: Number(data.get('closeHour')),
-      nightFromHour: Number(data.get('nightFromHour'))
+      nightFromHour: Number(data.get('nightFromHour')),
+      notifyOnBooking: Boolean(data.get('notifyOnBooking')),
+      notifyEmail: String(data.get('notifyEmail') || '').trim()
     };
     payload.requireVerification = Boolean(data.get('requireVerification'));
 
@@ -888,6 +1369,8 @@
       state.formError = t('errors.invalidHours');
     } else if (badCourt) {
       state.formError = t('errors.invalidPrice');
+    } else if (payload.notifyOnBooking && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(payload.notifyEmail)) {
+      state.formError = t('errors.invalidEmail');
     }
 
     if (state.formError) { render(); return; }
@@ -902,6 +1385,7 @@
       state.settingsDraft = null;
       state.form = null;
       state.board = null;
+      state.dash = null;
       toast(t('staff.settingsSaved'), 'ok');
       loadBoard(state.date, true);
     }).catch(function (err) {
@@ -917,7 +1401,11 @@
       state.session = null;
       state.profile = null;
       state.board = null;
+      state.dash = null;
+      state.memberships = null;
       state.form = null;
+      state.memberForm = null;
+      state.memberTarget = null;
       state.authError = '';
       state.date = U.todayISO();
       go('#/home');
@@ -940,7 +1428,12 @@
         return;
       }
       if (action === 'sign-out') { signOut(); return; }
-      if (action === 'reload') { loadBoard(state.date, true); return; }
+      if (action === 'reload') {
+        if (state.route === 'home') loadDashboard(true);
+        else if (state.route === 'memberships') loadMemberships(true);
+        else loadBoard(state.date, true);
+        return;
+      }
       if (action === 'today') {
         state.date = U.todayISO();
         state.board = null;
@@ -955,6 +1448,28 @@
         deleteBooking(trigger.getAttribute('data-id'), trigger.getAttribute('data-ref'));
         return;
       }
+      if (action === 'remove-membership') {
+        openMemberDialog(
+          trigger.getAttribute('data-id'),
+          trigger.getAttribute('data-name'),
+          trigger.getAttribute('data-from'),
+          trigger.getAttribute('data-to')
+        );
+        return;
+      }
+      if (action === 'member-close') {
+        if (ev.target !== trigger) return;
+        if (state.memberTarget && state.memberTarget.busy) return;
+        closeMemberDialog();
+        return;
+      }
+      if (action === 'member-dismiss') {
+        ev.preventDefault();
+        if (state.memberTarget && state.memberTarget.busy) return;
+        closeMemberDialog();
+        return;
+      }
+      if (action === 'member-confirm') { removeMembership(); return; }
       if (action === 'cancel-close') {
         /* Only the backdrop itself dismisses: a click on the dialog's own
            buttons bubbles up here and must not close anything. */
@@ -983,6 +1498,16 @@
         if (U.isValidISO(value)) loadBoard(value, true);
         return;
       }
+      if (ev.target.id === 'nb_training') {
+        var staffField = document.getElementById('nb_staff_field');
+        var staffSelect = document.getElementById('nb_staff');
+        var on = Boolean(ev.target.checked);
+        if (staffField) staffField.hidden = !on;
+        if (staffSelect) {
+          staffSelect.disabled = !on;
+          if (!on) staffSelect.value = '';
+        }
+      }
       if (ev.target.form && ev.target.form.getAttribute('data-form') === 'new-booking' && state.form) {
         var data = new FormData(ev.target.form);
         state.form.date = String(data.get('date') || state.form.date);
@@ -991,6 +1516,14 @@
         state.form.start = Number(data.get('start'));
         state.form.end = Number(data.get('end'));
         state.form.phone = String(data.get('phone') || '');
+        state.form.training = Boolean(data.get('training'));
+        state.form.staffId = String(data.get('staffId') || '');
+      }
+      if (ev.target.form && ev.target.form.getAttribute('data-form') === 'membership' && state.memberForm) {
+        var memberData = new FormData(ev.target.form);
+        state.memberForm.userId = String(memberData.get('userId') || state.memberForm.userId);
+        state.memberForm.start = String(memberData.get('start') || state.memberForm.start);
+        state.memberForm.end = String(memberData.get('end') || state.memberForm.end);
       }
     });
 
@@ -1002,6 +1535,7 @@
       if (kind === 'signin') signIn(form);
       else if (kind === 'new-booking') saveBooking(form);
       else if (kind === 'settings') saveSettings(form);
+      else if (kind === 'membership') saveMembership(form);
       else if (kind === 'cancel') { ev.stopPropagation(); confirmCancel(form); }
     });
 
@@ -1030,8 +1564,13 @@
     window.addEventListener('hashchange', route);
 
     if (B.configured()) {
-      B.subscribeBookings(function () {
-        if (isStaff() && state.board) loadBoard(state.date, true);
+      B.subscribeBookings(function (event) {
+        if (!isStaff()) return;
+        if (event && event.eventType === 'INSERT' && event.new && event.new.source !== 'manual') {
+          announceBooking(event.new);
+        }
+        if (state.route === 'home') loadDashboard(true);
+        else if (state.board) loadBoard(state.date, true);
       });
     }
   }
@@ -1073,6 +1612,8 @@
         state.session = null;
         state.profile = null;
         state.board = null;
+        state.dash = null;
+        state.memberships = null;
         render();
       } else if (event === 'SIGNED_IN' && session && !state.profile) {
         refreshAuth().then(render);

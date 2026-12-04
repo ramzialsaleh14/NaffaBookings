@@ -63,7 +63,27 @@ function upgrade(socket, host) {
   });
 }
 
+/* Header lines are written as plain text, so a value that contains CR or LF
+   could otherwise start a new header (inject a Bcc, for example). Collapse
+   any whitespace/newline into a single space before a value reaches DATA. */
+function headerValue(value) {
+  return String(value == null ? '' : value).replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function address(value) {
+  const clean = headerValue(value);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) {
+    throw new Error('Invalid email address');
+  }
+  return clean;
+}
+
 async function sendMail(settings, message) {
+  const from = address(settings.from);
+  const to = address(message.to);
+  const fromName = headerValue(message.fromName);
+  const subject = headerValue(message.subject);
+
   const port = Number(settings.port || 587);
   let socket = await connect({ host: settings.host, port, tls: false });
   try {
@@ -79,14 +99,14 @@ async function sendMail(settings, message) {
     await command(socket, Buffer.from(settings.user, 'utf8').toString('base64'), 334);
     await command(socket, Buffer.from(settings.pass, 'utf8').toString('base64'), 235);
 
-    await command(socket, 'MAIL FROM:<' + settings.from + '>', 250);
-    await command(socket, 'RCPT TO:<' + message.to + '>', 250);
+    await command(socket, 'MAIL FROM:<' + from + '>', 250);
+    await command(socket, 'RCPT TO:<' + to + '>', 250);
     await command(socket, 'DATA', 354);
 
     const body = [
-      'From: ' + message.fromName + ' <' + settings.from + '>',
-      'To: ' + message.to,
-      'Subject: ' + message.subject,
+      'From: ' + fromName + ' <' + from + '>',
+      'To: ' + to,
+      'Subject: ' + subject,
       'Date: ' + new Date().toUTCString(),
       'MIME-Version: 1.0',
       'Content-Type: text/html; charset=utf-8',
